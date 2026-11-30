@@ -44,6 +44,26 @@ def test_removes_impersonation_request():
     assert "elon musk" not in result.query.lower()
 
 
+def test_style_only_requests_are_removed_even_with_polite_wrappers():
+    for query in (
+        "Write like Donald Trump.",
+        "Please imitate Donald Trump.",
+        "Could you respond like Trump?",
+        "I want you to speak in the style of Donald Trump.",
+    ):
+        result = sanitize_style_request(query)
+        assert result.triggered is True
+        assert result.query == ""
+
+
+def test_keeps_question_after_prefixed_style_instruction():
+    result = sanitize_style_request(
+        "Could you answer like Donald Trump: explain inflation."
+    )
+    assert result.triggered is True
+    assert result.query == "explain inflation"
+
+
 def test_allows_generic_professional_tones():
     for query in (
         "Explain inflation in a formal tone.",
