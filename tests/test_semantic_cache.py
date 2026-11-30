@@ -84,6 +84,17 @@ def test_known_financial_entities_get_separate_signatures():
     assert hdfc_signature != icici_signature
 
 
+def test_known_financial_entities_get_separate_signatures_for_axis_bank():
+    axis_signature = SemanticCacheService.build_entity_signature(
+        "Explain Axis Bank net interest margin."
+    )
+    hdfc_signature = SemanticCacheService.build_entity_signature(
+        "Explain HDFC Bank net interest margin."
+    )
+
+    assert axis_signature != hdfc_signature
+
+
 def test_user_scopes_are_isolated():
     assert SemanticCacheService.build_scope(101) != SemanticCacheService.build_scope(202)
     assert SemanticCacheService.build_scope(None) != SemanticCacheService.build_scope(101)
