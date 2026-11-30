@@ -57,6 +57,7 @@ class DocumentStore:
                         chunk_index INTEGER NOT NULL,
                         content TEXT NOT NULL,
                         metadata TEXT,
+                        embedding BLOB,
                         created_at TEXT NOT NULL,
                         FOREIGN KEY (document_id) REFERENCES documents(document_id) ON DELETE CASCADE
                     )
@@ -64,6 +65,10 @@ class DocumentStore:
 
                 cursor.execute("CREATE INDEX IF NOT EXISTS idx_doc_session ON documents(session_id)")
                 cursor.execute("CREATE INDEX IF NOT EXISTS idx_chunk_doc ON document_chunks(document_id, page_number)")
+                # Backward-compatible migration for existing documents.db files.
+                columns = {row[1] for row in cursor.execute("PRAGMA table_info(document_chunks)")}
+                if "embedding" not in columns:
+                    cursor.execute("ALTER TABLE document_chunks ADD COLUMN embedding BLOB")
                 cursor.execute("CREATE INDEX IF NOT EXISTS idx_chunk_session ON document_chunks(session_id)")
 
                 # FTS5 Full-Text Search Virtual Table
@@ -144,35 +149,24 @@ class DocumentStore:
                     meta = json.dumps(chunk.get("metadata", {}))
 
                     # Insert chunk
+                    embedding = chunk.get("embedding")
                     cursor.execute("""
                         INSERT OR REPLACE INTO document_chunks (
                             chunk_id, document_id, session_id, filename,
-                            page_number, chunk_index, content, metadata, created_at
-                        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                            page_number, chunk_index, content, metadata, embedding, created_at
+                        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                     """, (
-                        chunk_id,
-                        document_id,
-                        session_id,
-                        filename or "",
-                        page_number,
-                        chunk_index,
-                        content,
-                        meta,
-                        now
+                        chunk_id, document_id, session_id, filename or "",
+                        page_number, chunk_index, content, meta, embedding, now
                     ))
 
-                    # Insert into FTS5
+                    # FTS5 is not a foreign-key table; remove stale rows on re-index.
+                    cursor.execute("DELETE FROM document_chunks_fts WHERE chunk_id = ?", (chunk_id,))
                     cursor.execute("""
                         INSERT INTO document_chunks_fts (
                             chunk_id, document_id, session_id, page_number, content
                         ) VALUES (?, ?, ?, ?, ?)
-                    """, (
-                        chunk_id,
-                        document_id,
-                        session_id,
-                        page_number,
-                        content
-                    ))
+                    """, (chunk_id, document_id, session_id, page_number, content))
 
                 conn.commit()
             logger.info(f"Saved and indexed {len(chunks)} chunks for document {document_id}")
@@ -237,83 +231,117 @@ class DocumentStore:
         session_id: Optional[str] = None,
         document_id: Optional[str] = None,
         page_number: Optional[int] = None,
-        top_k: int = 6
+        top_k: int = 6,
+        query_embedding: Optional[bytes] = None,
     ) -> List[Dict[str, Any]]:
         """
-        Search document chunks using FTS5 BM25 match with page filtering and keyword relevance.
+        Hybrid retrieval: FTS5 BM25 + exact cosine similarity, fused with RRF.
+        Embeddings are stored as float32 BLOBs so no external vector database is
+        required for the current single-instance deployment.
         """
-        results = []
+        import numpy as np
+
+        filters = []
+        params: List[Any] = []
+        if document_id:
+            filters.append("c.document_id = ?")
+            params.append(document_id)
+        elif session_id:
+            filters.append("c.session_id = ?")
+            params.append(session_id)
+        if page_number is not None:
+            filters.append("c.page_number = ?")
+            params.append(page_number)
+        where_clause = (" AND " + " AND ".join(filters)) if filters else ""
+        candidate_k = max(top_k * 8, 30)
+        bm25_rows: List[Dict[str, Any]] = []
+        vector_rows: List[Dict[str, Any]] = []
+
         try:
-            # Clean query for FTS5 syntax
-            clean_query = self._sanitize_fts_query(query)
-            
             with sqlite3.connect(self.db_path) as conn:
                 conn.row_factory = sqlite3.Row
                 cursor = conn.cursor()
 
-                # If specific page requested, fetch chunks from that page directly
-                if page_number is not None:
-                    params = []
-                    sql = """
-                        SELECT c.chunk_id, c.document_id, c.filename, c.page_number, c.content, 0 as rank
-                        FROM document_chunks c
-                        WHERE c.page_number = ?
-                    """
-                    params.append(page_number)
-                    if document_id:
-                        sql += " AND c.document_id = ?"
-                        params.append(document_id)
-                    elif session_id:
-                        sql += " AND c.session_id = ?"
-                        params.append(session_id)
-                    sql += " ORDER BY c.chunk_index ASC LIMIT ?"
-                    params.append(top_k)
-
-                    cursor.execute(sql, params)
-                    rows = cursor.fetchall()
-                    if rows:
-                        return [dict(r) for r in rows]
-
-                # FTS5 search
+                clean_query = self._sanitize_fts_query(query)
                 if clean_query:
-                    params = [clean_query]
-                    sql = """
-                        SELECT c.chunk_id, c.document_id, c.filename, c.page_number, c.content, f.rank
-                        FROM document_chunks_fts f
-                        JOIN document_chunks c ON f.chunk_id = c.chunk_id
-                        WHERE document_chunks_fts MATCH ?
-                    """
-                    if document_id:
-                        sql += " AND c.document_id = ?"
-                        params.append(document_id)
-                    elif session_id:
-                        sql += " AND c.session_id = ?"
-                        params.append(session_id)
+                    try:
+                        cursor.execute(
+                            """
+                            SELECT c.chunk_id, c.document_id, c.filename, c.page_number,
+                                   c.content, f.rank
+                            FROM document_chunks_fts f
+                            JOIN document_chunks c ON f.chunk_id = c.chunk_id
+                            WHERE document_chunks_fts MATCH ?
+                            """ + where_clause + " ORDER BY f.rank LIMIT ?",
+                            [clean_query, *params, candidate_k],
+                        )
+                        bm25_rows = [dict(row) for row in cursor.fetchall()]
+                    except sqlite3.Error as exc:
+                        logger.warning("BM25 retrieval failed; using lexical fallback: %s", exc)
 
-                    sql += " ORDER BY f.rank LIMIT ?"
-                    params.append(top_k)
-
-                    cursor.execute(sql, params)
-                    rows = cursor.fetchall()
-                    results = [dict(r) for r in rows]
-
-                # If FTS returns few or no results (e.g. natural language queries), fallback to term-based search
-                if len(results) < 2:
-                    fallback_results = self._fallback_term_search(
-                        query, session_id=session_id, document_id=document_id, top_k=top_k
+                if not bm25_rows:
+                    bm25_rows = self._fallback_term_search(
+                        query, session_id=session_id, document_id=document_id,
+                        top_k=candidate_k, page_number=page_number,
                     )
-                    # Merge avoiding duplicates
-                    seen_ids = {r["chunk_id"] for r in results}
-                    for fb in fallback_results:
-                        if fb["chunk_id"] not in seen_ids:
-                            results.append(fb)
-                            seen_ids.add(fb["chunk_id"])
 
-        except Exception as e:
-            logger.error(f"FTS search failed ({e}), using fallback scan: {e}")
-            results = self._fallback_term_search(query, session_id=session_id, document_id=document_id, top_k=top_k)
+                if query_embedding:
+                    cursor.execute(
+                        """
+                        SELECT c.chunk_id, c.document_id, c.filename, c.page_number,
+                               c.content, c.embedding
+                        FROM document_chunks c
+                        WHERE c.embedding IS NOT NULL
+                        """ + where_clause + " LIMIT 5000",
+                        params,
+                    )
+                    query_vector = np.frombuffer(query_embedding, dtype=np.float32)
+                    query_norm = float(np.linalg.norm(query_vector))
+                    if query_norm > 0:
+                        scored = []
+                        for row in cursor.fetchall():
+                            item = dict(row)
+                            raw_vector = item.pop("embedding", None)
+                            if not raw_vector:
+                                continue
+                            vector = np.frombuffer(raw_vector, dtype=np.float32)
+                            if vector.shape != query_vector.shape:
+                                continue
+                            denominator = query_norm * float(np.linalg.norm(vector))
+                            if denominator == 0:
+                                continue
+                            similarity = float(np.dot(query_vector, vector) / denominator)
+                            item["similarity"] = similarity
+                            scored.append(item)
+                        scored.sort(key=lambda item: item["similarity"], reverse=True)
+                        vector_rows = scored[:candidate_k]
 
-        return results[:top_k]
+        except Exception as exc:
+            logger.exception("Hybrid document retrieval failed: %s", exc)
+            return self._fallback_term_search(
+                query, session_id=session_id, document_id=document_id,
+                top_k=top_k, page_number=page_number,
+            )
+
+        # Reciprocal Rank Fusion is robust to incomparable BM25/cosine score scales.
+        fused: Dict[str, Dict[str, Any]] = {}
+        rrf_k = 60
+        for rank, item in enumerate(bm25_rows, start=1):
+            chunk_id = item["chunk_id"]
+            fused[chunk_id] = {**item, "rrf_score": 1.0 / (rrf_k + rank), "retrieval_methods": ["bm25"]}
+        for rank, item in enumerate(vector_rows, start=1):
+            chunk_id = item["chunk_id"]
+            if chunk_id not in fused:
+                fused[chunk_id] = {**item, "rrf_score": 0.0, "retrieval_methods": []}
+            fused[chunk_id]["rrf_score"] += 1.0 / (rrf_k + rank)
+            fused[chunk_id]["retrieval_methods"].append("dense")
+            if "similarity" in item:
+                fused[chunk_id]["similarity"] = item["similarity"]
+
+        ranked = sorted(fused.values(), key=lambda item: item["rrf_score"], reverse=True)
+        for item in ranked:
+            item["retrieval_method"] = "+".join(item.pop("retrieval_methods", []))
+        return ranked[:top_k]
 
     def _sanitize_fts_query(self, query: str) -> str:
         """Extract alphanumeric words and join with OR for broad fuzzy match."""
@@ -334,7 +362,8 @@ class DocumentStore:
         query: str,
         session_id: Optional[str] = None,
         document_id: Optional[str] = None,
-        top_k: int = 6
+        top_k: int = 6,
+        page_number: Optional[int] = None,
     ) -> List[Dict[str, Any]]:
         """Fallback keyword scanner for chunks."""
         try:
@@ -350,7 +379,10 @@ class DocumentStore:
                 elif session_id:
                     sql += " AND session_id = ?"
                     params.append(session_id)
-                sql += " LIMIT 50"
+                if page_number is not None:
+                    sql += " AND page_number = ?"
+                    params.append(page_number)
+                sql += " LIMIT 5000"
                 cursor.execute(sql, params)
                 all_chunks = [dict(r) for r in cursor.fetchall()]
 
