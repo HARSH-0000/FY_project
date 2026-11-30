@@ -81,6 +81,7 @@ class StyleGuardrailDecision:
 
 def _clean_query_shell(text: str) -> str:
     """Remove leftover request wrappers after the style clause is stripped."""
+    text = text.strip(" \\t\\r\\n,;:.-!?")
     text = re.sub(
         r"^\s*(?:(?:please\s+)?(?:could|can|would)\s+you|"
         r"(?:please\s+)?i\s+(?:want|would\s+like)\s+you\s+to)\s+",
@@ -119,6 +120,7 @@ def _clean_query_shell(text: str) -> str:
     )
     text = re.sub(r"^\s*please\s*$", "", text, flags=re.IGNORECASE)
     text = re.sub(r"\b(?:in|with|like|as)\s*$", "", text, flags=re.IGNORECASE)
+    text = re.sub(r"^\s*(?:and|then)\s+", "", text, flags=re.IGNORECASE)
     text = re.sub(r"^\s*(?:about|on|regarding|for)\s+", "", text, flags=re.IGNORECASE)
     text = re.sub(r"\s+", " ", text)
     return text.strip(" \t\r\n,;:.-")
