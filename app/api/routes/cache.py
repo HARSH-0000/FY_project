@@ -18,17 +18,24 @@ class InvalidateRequest(BaseModel):
 
 @router.get("/api/cache/stats")
 async def get_cache_stats():
-    """Retrieve operational statistics and health of the caching layer."""
-    return await cache_service.get_stats()
+    """Retrieve exact-cache and semantic-cache operational statistics."""
+    stats = await cache_service.get_stats()
+    from app.services.semantic_cache import semantic_cache_service
+    stats["semantic_cache"] = await semantic_cache_service.get_stats()
+    return stats
 
 
 @router.post("/api/cache/clear")
 async def clear_cache(pattern: Optional[str] = "irium:*"):
     """Clear all or pattern-matching cached entries."""
     deleted = await cache_service.clear(pattern=pattern or "irium:*")
+    from app.services.semantic_cache import semantic_cache_service
+    semantic_deleted = await semantic_cache_service.clear()
     return {
         "status": "cleared",
-        "keys_deleted": deleted,
+        "keys_deleted": deleted + semantic_deleted,
+        "exact_keys_deleted": deleted,
+        "semantic_keys_deleted": semantic_deleted,
         "pattern": pattern
     }
 
