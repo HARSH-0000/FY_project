@@ -86,7 +86,9 @@ class ResearchService:
         conversation_id: Optional[str] = None,
         conversation_history: Optional[List[Dict]] = None,
         original_query: Optional[str] = None,
-        resolved_query: Optional[str] = None
+        resolved_query: Optional[str] = None,
+        conversation_intent: Optional[str] = None,
+        allow_semantic_cache: bool = False
     ) -> Dict:
         """
         Execute research workflow for a query with caching and persistent memory.
@@ -170,46 +172,80 @@ class ResearchService:
                 logger.error(f"Report detection failed: {report_error}")
                 # Continue with normal research flow if report detection fails
             
-            import hashlib
-            import json
-            # A follow-up's answer depends on its conversation context. Include a
-            # compact history fingerprint so Redis cannot return a context-free
-            # answer (or another chat's answer) for the same short query.
-            history_context = json.dumps(
-                (conversation_history or [])[-6:],
-                sort_keys=True,
-                ensure_ascii=False,
-                default=str
-            )
-            context_fingerprint = hashlib.sha256(
-                history_context.encode("utf-8")
-            ).hexdigest()[:16] if conversation_history else "no-history"
-            cache_query = resolved_query or query
-            cache_key = cache_service.build_key(
-                "research",
-                cache_query,
-                user_id=user_id,
-                context=context_fingerprint
-            )
+            from app.services.semantic_cache import semantic_cache_service
 
-            # Update session context with any companies discussed in query
+            # Update session context before constructing the cache fingerprint.
+            # This keeps the first query and later paraphrases in the same session
+            # on the same semantic-cache context.
             if session_id:
                 for comp in memory_service.extract_companies_from_query(query):
                     memory_service.update_session_context(session_id, company=comp)
 
-            # Check cache if not bypassed
+            # Include persistent memory in the cache context before lookup.
+            memory_context = memory_service.build_memory_prompt_context(
+                query,
+                user_id=user_id,
+                session_id=session_id
+            )
+            # The caller passes the resolved and PII-sanitized query as `query`.
+            # Never persist the unsanitized original_query in cache metadata.
+            cache_query = query
+            context_fingerprint = semantic_cache_service.build_context_fingerprint(
+                conversation_history=conversation_history,
+                current_query=query,
+                original_query=original_query,
+                memory_context=memory_context,
+                conversation_intent=(
+                    conversation_intent
+                    or ("FOLLOW_UP" if conversation_history else "NEW_QUERY")
+                )
+            )
+            cache_scope = semantic_cache_service.build_scope(user_id)
+            entity_signature = semantic_cache_service.build_entity_signature(cache_query)
+            cache_key = cache_service.build_key(
+                "research",
+                cache_query,
+                user_id=user_id,
+                session_id=session_id,
+                context=context_fingerprint
+            )
+
+            # Exact lookup first, then vector similarity. Both layers are bypassed
+            # when the caller explicitly requests a fresh research execution.
             if not bypass_cache:
                 cached = await cache_service.get(cache_key)
                 if cached and not cached.get("error"):
-                    logger.info(f"Cache HIT for query: '{query[:40]}...' [key={cache_key}]")
+                    logger.info(f"Exact cache HIT for query: '{query[:40]}...' [key={cache_key}]")
                     cached["cached"] = True
+                    cached["cache_type"] = "exact"
+                    cached["original_query"] = original_query or query
+                    cached["resolved_query"] = resolved_query or query
                     cached["trace_id"] = get_current_trace_id()
                     return cached
-            else:
-                logger.info(f"Bypassing cache as requested for query: '{query[:40]}...'")
 
-            # Incorporate persistent memory context (preferences, previous session context)
-            memory_context = memory_service.build_memory_prompt_context(query, user_id=user_id, session_id=session_id)
+                semantic_match = None
+                if allow_semantic_cache:
+                    semantic_match = await semantic_cache_service.search(
+                        query=cache_query,
+                        scope=cache_scope,
+                        context=context_fingerprint,
+                        entities=entity_signature
+                    )
+                if semantic_match:
+                    cached = semantic_match["result"]
+                    cached["cached"] = True
+                    cached["cache_type"] = "semantic"
+                    cached["cache_similarity"] = semantic_match["similarity"]
+                    cached["original_query"] = original_query or query
+                    cached["resolved_query"] = resolved_query or query
+                    cached["trace_id"] = get_current_trace_id()
+                    logger.info(
+                        "Returning semantic cache response "
+                        f"(similarity={semantic_match['similarity']})"
+                    )
+                    return cached
+            else:
+                logger.info(f"Bypassing exact and semantic cache for query: '{query[:40]}...'")
             effective_query = f"{query}\n{memory_context}" if memory_context else query
 
             # Extract facts from conversation history for multi-turn context
@@ -330,8 +366,30 @@ class ResearchService:
                 if has_content:
                     tier = final_state.get("route", "DEFAULT")
                     ttl = cache_service.get_ttl_for_tier(tier)
-                    await cache_service.set(cache_key, result, ttl_seconds=ttl)
-                    logger.info(f"Cached research result for query: '{query[:40]}...' [ttl={ttl}s]")
+                    # Cache a safe copy: API responses retain the user's original
+                    # text, but Redis must not persist potentially unsanitized PII.
+                    cache_payload = dict(result)
+                    cache_payload["original_query"] = query
+                    cache_payload["resolved_query"] = query
+                    if str(tier).upper() == "SIMPLE":
+                        cache_payload["route"] = "SIMPLE"
+                    await cache_service.set(cache_key, cache_payload, ttl_seconds=ttl)
+
+                    # Semantic reuse is restricted to stable SIMPLE responses.
+                    # Verification/current-data and complex answers stay exact-only.
+                    if str(tier).upper() == "SIMPLE" and allow_semantic_cache:
+                        await semantic_cache_service.store(
+                            query=cache_query,
+                            result=cache_payload,
+                            scope=cache_scope,
+                            context=context_fingerprint,
+                            entities=entity_signature,
+                            ttl_seconds=ttl
+                        )
+                    logger.info(
+                        f"Cached research result for query: '{query[:40]}...' "
+                        f"[tier={tier}, ttl={ttl}s]"
+                    )
                 else:
                     logger.warning(f"Skipping cache for query '{query[:40]}...' - result has no content")
 

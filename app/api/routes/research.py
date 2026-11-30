@@ -289,7 +289,9 @@ async def stream_research(
                         conversation_id=conversation_id,
                         conversation_history=history,
                         original_query=request.query,
-                        resolved_query=resolution.resolved_query
+                        resolved_query=resolution.resolved_query,
+                        conversation_intent=resolution.intent.value,
+                        allow_semantic_cache=not bool(pii_result and pii_result.has_pii)
                     )
                 finally:
                     await chunk_queue.put(None)
@@ -598,7 +600,9 @@ async def create_research(
             conversation_id=conversation_id,
             conversation_history=history,
             original_query=request.query,
-            resolved_query=resolution.resolved_query
+            resolved_query=resolution.resolved_query,
+            conversation_intent=resolution.intent.value,
+            allow_semantic_cache=not bool(pii_result and pii_result.has_pii)
         )
         
         # Attach PII audit metadata to response if PII was detected
@@ -731,13 +735,21 @@ async def clear_research_cache():
         
         # Clear all cache entries matching research pattern
         cleared_count = await cache_service.clear("irium:research:*")
+        from app.services.semantic_cache import semantic_cache_service
+        semantic_cleared_count = await semantic_cache_service.clear()
+        total_cleared = cleared_count + semantic_cleared_count
         
-        logger.info(f"Cleared {cleared_count} cached research results")
+        logger.info(
+            f"Cleared {total_cleared} cached research results "
+            f"(exact={cleared_count}, semantic={semantic_cleared_count})"
+        )
         
         return {
             "success": True,
-            "message": f"Cleared {cleared_count} cached research results",
-            "cleared_count": cleared_count
+            "message": f"Cleared {total_cleared} cached research results",
+            "cleared_count": total_cleared,
+            "exact_cleared_count": cleared_count,
+            "semantic_cleared_count": semantic_cleared_count
         }
     except Exception as e:
         logger.error(f"Failed to clear cache: {e}")

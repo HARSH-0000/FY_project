@@ -19,7 +19,7 @@ services:
       retries: 5
 
   redis:
-    image: redis:7-alpine
+    image: redis:8-alpine
     container_name: irium_redis
     command: ["redis-server", "--appendonly", "yes"]
     ports:
@@ -47,6 +47,8 @@ services:
       - APP_ENV=production
       - REDIS_ENABLED=true
       - REDIS_URL=redis://redis:6379/0
+      - SEMANTIC_CACHE_ENABLED=true
+      - SEMANTIC_CACHE_THRESHOLD=0.92
     depends_on:
       postgres:
         condition: service_healthy
@@ -55,6 +57,7 @@ services:
     volumes:
       - ./data/uploads:/app/data/uploads
       - ./frontend:/app/frontend
+      - ./data/fastembed:/app/data/fastembed
 
 volumes:
   postgres_data:
