@@ -66,6 +66,8 @@ def source_is_official(url: str, preferred_domains: List[str] = None) -> bool:
     host = (urlparse(url or "").hostname or "").lower().removeprefix("www.")
     if not host:
         return False
+    if host.endswith(".gov.in") or host.endswith(".gov") or host.endswith(".nic.in"):
+        return True
     domains = list(preferred_domains or [])
     domains += [d for values in ENTITY_DOMAINS.values() for d in values]
     domains += [d for values in OFFICIAL_DOMAINS.values() for d in values]
