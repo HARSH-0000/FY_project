@@ -12,7 +12,6 @@ import json
 import re
 import threading
 import time
-import uuid
 from typing import Any, Dict, List, Optional
 
 import numpy as np
@@ -295,9 +294,7 @@ class SemanticCacheService:
             )
             redis_query = (
                 Query(filter_query)
-                .return_field("payload")
                 .return_field("distance")
-                .sort_by("distance")
                 .paging(0, top_k)
                 .dialect(2)
             )
