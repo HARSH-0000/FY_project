@@ -227,7 +227,13 @@ class PersistentMemoryService:
         known_financial_tickers = {
             "AAPL", "MSFT", "GOOGL", "AMZN", "NVDA", "TSLA", "META",
             "HDFC", "HDFCBANK", "ICICI", "ICICIBANK", "SBI", "SBIN",
-            "RELIANCE", "TCS", "INFY", "WIPRO", "TSMC", "BRK", "JPM", "BAC"
+            "RELIANCE", "TCS", "INFY", "WIPRO", "TSMC", "BRK", "JPM", "BAC",
+            "AXIS", "AXISBANK", "KOTAK", "KOTAKBANK", "BAJFINANCE", "LT", "ITC",
+            "MARUTI", "TATAMOTORS", "TATASTEEL", "ADANIENT", "ADANIPORTS",
+            "BHARTIARTL", "SUNPHARMA", "HINDUNILVR", "ONGC", "NTPC", "POWERGRID",
+            "ASIANPAINT", "ULTRACEMCO", "TITAN", "HCLTECH", "TECHM", "JSWSTEEL",
+            "COALINDIA", "CIPLA", "DRREDDY", "INDUSINDBK", "BANKBARODA", "PNB",
+            "CANBK", "IDFCFIRSTB", "ZOMATO", "DMART", "PAYTM"
         }
         tokens = re.findall(r'\b[A-Za-z0-9]+\b', query)
         found = []
