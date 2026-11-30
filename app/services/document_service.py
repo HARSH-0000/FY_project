@@ -237,6 +237,38 @@ class DocumentService:
             query_embedding=query_embedding,
         )
 
+        # Do not inject weakly related chunks into a general question. Exact page
+        # requests are explicit; otherwise require either semantic confidence or
+        # strong lexical coverage of the question.
+        query_terms = {
+            token.lower() for token in re.findall(r"\\b[a-zA-Z0-9]{3,}\\b", query)
+            if token.lower() not in {
+                "what", "when", "where", "which", "who", "how", "the", "and",
+                "for", "from", "with", "about", "this", "that", "does", "was",
+                "were", "are", "can", "you", "file", "document",
+            }
+        }
+        best_similarity = max(
+            (float(chunk.get("similarity", -1.0)) for chunk in chunks),
+            default=-1.0,
+        )
+        retrieved_text = " ".join(chunk.get("content", "") for chunk in chunks).lower()
+        lexical_coverage = (
+            sum(1 for term in query_terms if term in retrieved_text) / len(query_terms)
+            if query_terms else 0.0
+        )
+        evidence_relevant = (
+            page_number is not None
+            or best_similarity >= settings.DOCUMENT_MIN_VECTOR_SIMILARITY
+            or lexical_coverage >= 0.65
+        )
+        if not evidence_relevant:
+            logger.info(
+                "Document retrieval rejected low-relevance evidence "
+                f"(best_similarity={best_similarity:.3f}, lexical_coverage={lexical_coverage:.2f})"
+            )
+            chunks = []
+
         formatted_sections = []
         source_pages = set()
         source_docs = set()
@@ -257,7 +289,10 @@ class DocumentService:
             "chunks": chunks,
             "source_pages": sorted(list(source_pages)),
             "source_docs": sorted(list(source_docs)),
-            "targeted_page": page_number
+            "targeted_page": page_number,
+            "evidence_relevant": evidence_relevant,
+            "best_similarity": best_similarity,
+            "lexical_coverage": lexical_coverage,
         }
 
     def get_session_documents(self, session_id: str) -> List[Dict[str, Any]]:
