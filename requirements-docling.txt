@@ -1,0 +1,4 @@
+# Optional layout-aware parser. Install separately from the core API dependencies.
+# Docling loads layout/OCR models at runtime and can use significant CPU/RAM.
+-r requirements.txt
+docling==2.151.1
