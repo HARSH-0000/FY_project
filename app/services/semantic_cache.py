@@ -81,11 +81,17 @@ class SemanticCacheService:
                 continue
             role = str(turn.get("role", "user")).strip().lower()
             content = str(turn.get("content", "")).strip()
-            if not content:
-                continue
-            if role == "user" and content.casefold() in current_values:
-                continue
-            turns.append({"role": role, "content": content})
+            if content:
+                turns.append({"role": role, "content": content})
+
+        # The frontend may include the current user message in the supplied
+        # history. Remove only that trailing turn, preserving older repetitions.
+        if (
+            turns
+            and turns[-1]["role"] == "user"
+            and turns[-1]["content"].casefold() in current_values
+        ):
+            turns.pop()
 
         context_payload = {
             "turns": turns[-6:],
@@ -120,6 +126,12 @@ class SemanticCacheService:
 
         raw_entities = ",".join(entities) if entities else "no-known-entity"
         return hashlib.sha256(raw_entities.encode("utf-8")).hexdigest()[:24]
+
+    @staticmethod
+    def _model_signature() -> str:
+        return hashlib.sha256(
+            settings.SEMANTIC_CACHE_MODEL.encode("utf-8")
+        ).hexdigest()[:16]
 
     def _get_redis_client(self):
         if not settings.REDIS_ENABLED or cache_service._using_fallback:
@@ -222,6 +234,7 @@ class SemanticCacheService:
                     TagField("context"),
                     TagField("entities"),
                     TagField("route"),
+                    TagField("model"),
                     VectorField(
                         "embedding",
                         "HNSW",
@@ -289,7 +302,8 @@ class SemanticCacheService:
                 f"@scope:{{{scope}}} "
                 f"@context:{{{context}}} "
                 f"@entities:{{{entities}}} "
-                f"@route:{{SIMPLE}})"
+                f"@route:{{SIMPLE}} "
+                f"@model:{{{self._model_signature()}}})"
                 f"=>[KNN {top_k} @embedding $vec AS distance]"
             )
             redis_query = (
@@ -391,6 +405,7 @@ class SemanticCacheService:
                 "context": context,
                 "entities": entities,
                 "route": "SIMPLE",
+                "model": self._model_signature(),
                 "query": query[:1000],
                 "payload": json.dumps(result, ensure_ascii=False, default=str),
                 "embedding": vector.tobytes(),
