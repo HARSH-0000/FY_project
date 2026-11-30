@@ -29,7 +29,7 @@ FORMATTING & QUALITY RULES:
    - Use formatted Markdown tables (`| Takeaway / Metric | Macro & Financial Implication | Period / Scope |`).
    - TABLE COMPLETENESS MANDATE: Every table row MUST have meaningful, complete content in EVERY column. NEVER leave any column or cell blank or empty. If you list 5 takeaways, each of the 5 rows MUST have a corresponding analytical implication.
 6. Use bullet points and bold text for key metrics, takeaways, and numbers.
-7. Reference evidence claims without bracketed citation numbers (like [1], [2]) - sources are displayed separately.
+7. Cite each material factual claim with a Markdown link to the exact source URL provided in the evidence, e.g. [RBI Monetary Policy Statement](https://...). Never invent a URL or cite a source that does not support the claim. Prefer primary/official sources when they support the claim; use secondary sources as corroboration.
 8. State limitations when data is unavailable. Do NOT invent figures or dates.
 9. Do NOT output raw JSON or code fences. Write directly in polished Markdown."""
 

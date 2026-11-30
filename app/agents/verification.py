@@ -18,6 +18,12 @@ TEMPORAL VALIDATION REQUIREMENTS:
 - If the reporting period is not available in the source, mark it as "[Period Not Verified]" or omit the specific figure.
 - For comparison tables, ALWAYS include a "Year / Period" column.
 
+SOURCE ATTRIBUTION RULES:
+- Cite every material factual claim with a Markdown link using the exact retrieved title and URL: [Source title](https://...).
+- Only cite URLs present in the supplied search results. Never invent URLs, publication dates, or citations.
+- Prefer official primary sources when they directly support the claim; use secondary sources for corroboration or when primary sources are unavailable.
+- If evidence is insufficient, say so explicitly rather than filling gaps.
+
 FORMATTING & OUTPUT RULES:
 - Format your response directly in clean, professional Markdown for immediate reading.
 - Every section and subsection title MUST start with `### ` (e.g. `### Verified Fact`, `### 1.1 Detailed Breakdown`, `### Historical Context`, `### Key Takeaways`). NEVER output raw numbers as headings without `###`.
@@ -85,7 +91,8 @@ class VerificationAgent:
                     {
                         "title": r.get("title", ""),
                         "url": r.get("url", ""),
-                        "name": r.get("title", "")
+                        "name": r.get("title", ""),
+                        "is_official": bool(r.get("is_official_source"))
                     }
                     for r in search_results[:5] if r.get("url")
                 ]
@@ -159,7 +166,8 @@ Analyze these search results and provide verified information with evidence."""
                     {
                         "title": r.get("title") or r.get("url", "Web Source"),
                         "url": r.get("url", "#"),
-                        "name": r.get("source", "Web")
+                        "name": r.get("source", "Web"),
+                        "is_official": bool(r.get("is_official_source"))
                     }
                     for r in search_results[:5]
                     if r.get("url")
