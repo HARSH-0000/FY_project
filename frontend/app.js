@@ -491,19 +491,27 @@ function isDocumentQuery(query) {
         return false;  // General question, not document-specific
     }
     
-    // Follow-up references might be document-related
-    // Check last message for document context
-    const followupWords = ['that', 'this', 'it', 'these', 'those'];
-    if (followupWords.some(w => q.includes(w))) {
-        const messages = messagesContainer.querySelectorAll('.message');
-        if (messages.length > 0) {
-            const lastMsg = messages[messages.length - 1];
-            const lastContent = (lastMsg.querySelector('.message-content')?.textContent || '').toLowerCase();
-            // If last message mentioned document/pages, likely a follow-up
-            if (lastContent.includes('document') || lastContent.includes('page') || lastContent.includes('pdf')) {
-                return true;
-            }
-        }
+    // Match follow-up pronouns as complete words. includes('it') also
+    // matches unrelated words such as "delimitation".
+    // Inspect the previous assistant response, not the current user message:
+    // the current message is added to the DOM before routing.
+    const hasFollowupPronoun = /\\b(?:that|this|it|these|those)\\b/i.test(q);
+    if (hasFollowupPronoun) {
+        const assistantMessages = messagesContainer.querySelectorAll('.message.assistant');
+        const previousAssistant = assistantMessages.length
+            ? assistantMessages[assistantMessages.length - 1]
+            : null;
+        const previousAnswer = (
+            previousAssistant?.querySelector('.message-content')?.textContent || ''
+        ).toLowerCase();
+
+        const previousAnswerHasDocumentContext =
+            previousAnswer.includes('document evidence') ||
+            previousAnswer.includes('according to the document') ||
+            previousAnswer.includes('uploaded document') ||
+            /\\bpage\\s+\\d+\\b/i.test(previousAnswer);
+
+        if (previousAnswerHasDocumentContext) return true;
     }
     
     // Default: not a document query
@@ -1070,7 +1078,14 @@ async function handleDocumentAnalysis(query) {
 
         showUploadProgress(85, 'Synthesizing evidence and insights...');
         const data = await response.json();
-        
+
+        // Clear the composer queue as soon as backend analysis succeeds, so
+        // this file is not unintentionally attached to the next independent query.
+        uploadedFiles = [];
+        renderAttachmentChips();
+        updateFileCount();
+        toggleSendButton();
+
         showUploadProgress(100, 'Analysis complete!');
         setTimeout(hideUploadProgress, 800);
 
@@ -1086,11 +1101,6 @@ async function handleDocumentAnalysis(query) {
             });
             updateActiveDocBanner();
         }
-
-        // Clear uploaded files after processing
-        uploadedFiles = [];
-        renderAttachmentChips();
-        updateFileCount();
 
     } catch (error) {
         hideUploadProgress();
