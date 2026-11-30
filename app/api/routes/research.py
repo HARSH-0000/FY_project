@@ -291,7 +291,7 @@ async def stream_research(
                     "Could you please specify which financial, economic, or business topic you would like me to explain?"
                 )
                 if style_decision.triggered:
-                    clarification_msg = f"{style_decision.notice}\\n\\n{clarification_msg}"
+                    clarification_msg = f"{style_decision.notice}\n\n{clarification_msg}"
                 log_request_lifecycle(
                     stage="CLARIFICATION_REQUIRED",
                     conversation_id=conversation_id,
@@ -602,7 +602,7 @@ async def create_research(
                 "Could you please specify which financial, economic, or business topic you would like me to explain?"
             )
             if style_decision.triggered:
-                clarification_msg = f"{style_decision.notice}\\n\\n{clarification_msg}"
+                clarification_msg = f"{style_decision.notice}\n\n{clarification_msg}"
             log_request_lifecycle(
                 stage="CLARIFICATION_REQUIRED",
                 conversation_id=conversation_id,
