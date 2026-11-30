@@ -526,7 +526,7 @@ async function handleSendMessage() {
         displayMessage = `${escapeHtml(message)}\n\n${fileBadges}`;
     }
 
-    addMessage('user', displayMessage);
+    addMessage('user', displayMessage, { plainText: message });
 
     // Clear input
     messageInput.value = '';
@@ -618,24 +618,25 @@ function handleStopGeneration() {
 }
 
 // Extract conversation turns for reference resolution
-function getRecentConversationTurns(maxTurns = 6) {
+function getRecentConversationTurns(maxTurns = 200) {
     const turns = [];
     const messageElements = messagesContainer.querySelectorAll('.message');
     messageElements.forEach(el => {
         const isUser = el.classList.contains('user');
         const contentEl = el.querySelector('.message-content');
         if (contentEl) {
-            // Extract text content, preserving important info but limiting length
-            const text = contentEl.innerText || contentEl.textContent || '';
+            // Prefer the exact user input over formatted HTML rendered in the chat.
+            const text = isUser && typeof el.dataset.plainText === 'string'
+                ? el.dataset.plainText
+                : (contentEl.innerText || contentEl.textContent || '');
             if (text.trim()) {
                 turns.push({
                     role: isUser ? 'user' : 'assistant',
-                    content: text.slice(0, 500)  // Increased from 300 to 500 for better context
+                    content: text.slice(0, isUser ? 2000 : 500)
                 });
             }
         }
     });
-    // Return last N turns (user + assistant pairs)
     return turns.slice(-maxTurns);
 }
 
@@ -683,7 +684,7 @@ async function handleResearch(query) {
         const requestBody = {
             query: query,
             conversation_id: currentChatId,
-            conversation_history: getRecentConversationTurns(6)
+            conversation_history: getRecentConversationTurns(200)
         };
 
         const response = await fetch(apiUrl('/api/research'), {
@@ -1072,6 +1073,9 @@ function addMessage(role, content, metadata = {}) {
     const messageDiv = document.createElement('div');
     messageDiv.className = `message ${role}`;
     messageDiv.id = messageId;
+    if (role === 'user' && typeof metadata.plainText === 'string') {
+        messageDiv.dataset.plainText = metadata.plainText;
+    }
 
     const avatar = role === 'user' ? 'You' : 'AI';
     const avatarInitial = role === 'user' ? 'Y' : 'I';
@@ -2095,7 +2099,8 @@ function saveCurrentChatMessages() {
         if (content) {
             messages.push({
                 role: role,
-                content: content.innerHTML // Save HTML to preserve formatting
+                content: content.innerHTML, // Save HTML to preserve formatting
+                plainText: msg.dataset.plainText || null
             });
         }
     });
@@ -2134,6 +2139,9 @@ function loadChatById(chatId) {
                 messages.forEach(msg => {
                     const messageDiv = document.createElement('div');
                     messageDiv.className = `message ${msg.role}`;
+                    if (msg.role === 'user' && typeof msg.plainText === 'string') {
+                        messageDiv.dataset.plainText = msg.plainText;
+                    }
                     
                     if (msg.role === 'user') {
                         messageDiv.innerHTML = `
