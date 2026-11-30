@@ -33,7 +33,10 @@ services:
       retries: 10
 
   app:
-    build: .
+    build:
+      context: .
+      args:
+        INSTALL_DOCLING: ${INSTALL_DOCLING:-false}
     container_name: irium_app
     ports:
       - "8000:8000"
@@ -49,15 +52,18 @@ services:
       - REDIS_URL=redis://redis:6379/0
       - SEMANTIC_CACHE_ENABLED=true
       - SEMANTIC_CACHE_THRESHOLD=0.92
+      - DOCUMENT_PARSER_BACKEND=${DOCUMENT_PARSER_BACKEND:-auto}
+      - DOCUMENT_EMBEDDING_MODEL=BAAI/bge-small-en-v1.5
+      - DOCUMENT_EMBEDDING_CACHE_DIR=data/fastembed
+      - DOCUMENT_EMBEDDING_THREADS=2
     depends_on:
       postgres:
         condition: service_healthy
       redis:
         condition: service_healthy
     volumes:
-      - ./data/uploads:/app/data/uploads
+      - ./data:/app/data
       - ./frontend:/app/frontend
-      - ./data/fastembed:/app/data/fastembed
 
 volumes:
   postgres_data:
