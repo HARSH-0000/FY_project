@@ -45,6 +45,26 @@ def test_context_fingerprint_isolates_different_prior_conversations():
     assert first_fingerprint != second_fingerprint
 
 
+def test_standalone_new_query_ignores_unrelated_prior_history():
+    prior_history = [
+        {"role": "user", "content": "Explain HDFC Bank's net interest margin."},
+        {"role": "assistant", "content": "It is the difference ..."},
+    ]
+
+    with_unrelated_history = SemanticCacheService.build_context_fingerprint(
+        prior_history,
+        current_query="What is monetary policy?",
+        conversation_intent="NEW_QUERY",
+    )
+    without_history = SemanticCacheService.build_context_fingerprint(
+        [],
+        current_query="What is monetary policy?",
+        conversation_intent="NEW_QUERY",
+    )
+
+    assert with_unrelated_history == without_history == "no-history"
+
+
 def test_empty_context_has_stable_public_fingerprint():
     assert (
         SemanticCacheService.build_context_fingerprint(
