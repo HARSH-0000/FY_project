@@ -88,7 +88,7 @@ class ResearchService:
         original_query: Optional[str] = None,
         resolved_query: Optional[str] = None,
         conversation_intent: Optional[str] = None,
-        allow_semantic_cache: bool = True
+        allow_semantic_cache: bool = False
     ) -> Dict:
         """
         Execute research workflow for a query with caching and persistent memory.
@@ -174,6 +174,13 @@ class ResearchService:
             
             from app.services.semantic_cache import semantic_cache_service
 
+            # Update session context before constructing the cache fingerprint.
+            # This keeps the first query and later paraphrases in the same session
+            # on the same semantic-cache context.
+            if session_id:
+                for comp in memory_service.extract_companies_from_query(query):
+                    memory_service.update_session_context(session_id, company=comp)
+
             # Include persistent memory in the cache context before lookup.
             memory_context = memory_service.build_memory_prompt_context(
                 query,
@@ -202,11 +209,6 @@ class ResearchService:
                 session_id=session_id,
                 context=context_fingerprint
             )
-
-            # Update session context with any companies discussed in query
-            if session_id:
-                for comp in memory_service.extract_companies_from_query(query):
-                    memory_service.update_session_context(session_id, company=comp)
 
             # Exact lookup first, then vector similarity. Both layers are bypassed
             # when the caller explicitly requests a fresh research execution.
