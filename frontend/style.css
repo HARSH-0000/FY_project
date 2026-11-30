@@ -2025,6 +2025,24 @@ body {
     margin: 0 auto;
 }
 
+.welcome-screen img,
+.welcome-screen svg,
+.welcome-screen canvas {
+    max-width: 100%;
+}
+
+.welcome-screen .capability-icon svg {
+    width: 24px;
+    height: 24px;
+    flex: 0 0 24px;
+}
+
+.welcome-screen .prompt-card svg {
+    width: 18px;
+    height: 18px;
+    flex: 0 0 18px;
+}
+
 .capabilities {
     grid-template-columns: repeat(3, minmax(0, 1fr));
     min-width: 0;
@@ -2084,10 +2102,10 @@ body {
 /* Tablet / mobile */
 @media (max-width: 768px) {
     .sidebar {
-        flex: 0 0 260px;
-        width: 260px;
-        min-width: 260px;
-        max-width: min(260px, 88vw);
+        flex: 0 0 min(260px, 88vw);
+        width: min(260px, 88vw);
+        min-width: min(260px, 88vw);
+        max-width: 88vw;
         height: 100dvh;
     }
 
