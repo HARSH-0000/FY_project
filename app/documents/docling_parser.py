@@ -47,7 +47,12 @@ class DoclingParser:
 
             if "table" in label:
                 try:
-                    text = item.export_to_markdown(doc=doc)
+                    text = item.export_to_markdown()
+                except TypeError:
+                    try:
+                        text = item.export_to_markdown(doc=doc)
+                    except Exception:
+                        pass
                 except Exception:
                     pass
             if not text:
