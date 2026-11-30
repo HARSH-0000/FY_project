@@ -11,6 +11,12 @@ from app.services.conversation_service import conversation_service
 from app.services.query_resolver import query_resolver, QueryIntent
 from app.services.auth import decode_access_token, get_user_by_id
 from app.services.pii_detector import pii_service
+from app.services.style_guardrails import (
+    sanitize_style_request,
+    sanitize_conversation_history,
+    apply_style_guardrail_to_response,
+    build_style_only_response,
+)
 from app.services.query_validator import query_validator
 from app.database import get_db
 from app.core import logger, settings
@@ -202,13 +208,32 @@ async def stream_research(
             conversation_id = getattr(request, 'conversation_id', None) or "default"
             history = get_effective_conversation_history(request, user, db, conversation_id)
 
+            style_decision = sanitize_style_request(request.query)
+            safe_query = style_decision.query
+            history = sanitize_conversation_history(history)
+
+            if style_decision.triggered and not safe_query:
+                guardrail_response = build_style_only_response(request.query)
+                save_conversation_turns(
+                    conversation_id=conversation_id,
+                    original_query=request.query,
+                    result=guardrail_response,
+                    user=user,
+                    session_id=getattr(request, "session_id", None),
+                    db=db,
+                )
+                yield f"data: {json.dumps({'type': 'chunk', 'text': guardrail_response['answer']})}\\n\\n"
+                yield f"data: {json.dumps({'type': 'result', 'data': guardrail_response})}\\n\\n"
+                yield f"data: {json.dumps({'type': 'done'})}\\n\\n"
+                return
+
             # Handle query recall here as well so both JSON and SSE endpoints
             # use the same deterministic conversation-memory behavior.
             from app.services.conversation_memory import (
                 classify_query_recall_request,
                 get_recalled_user_query,
             )
-            recall_mode = classify_query_recall_request(request.query)
+            recall_mode = classify_query_recall_request(safe_query)
             if recall_mode:
                 recalled_query = get_recalled_user_query(
                     history,
@@ -253,7 +278,7 @@ async def stream_research(
 
             # 1. Context-aware query resolution
             resolution = await query_resolver.resolve_query(
-                request.query,
+                safe_query,
                 conversation_history=history
             )
 
@@ -294,7 +319,7 @@ async def stream_research(
 
             # 3. Domain validation on resolved query
             validation_result = await query_validator.validate_query(
-                request.query,
+                safe_query,
                 conversation_history=history,
                 resolved_query=resolution.resolved_query
             )
@@ -366,7 +391,7 @@ async def stream_research(
                         session_id=session_id_val,
                         conversation_id=conversation_id,
                         conversation_history=history,
-                        original_query=request.query,
+                        original_query=safe_query,
                         resolved_query=resolution.resolved_query,
                         conversation_intent=resolution.intent.value,
                         allow_semantic_cache=not bool(pii_result and pii_result.has_pii)
@@ -385,6 +410,7 @@ async def stream_research(
                     yield f"data: {json.dumps({'type': 'chunk', 'text': chunk})}\n\n"
 
                 result = await research_task
+                result = apply_style_guardrail_to_response(result, style_decision)
             finally:
                 stream_chunk_callback.reset(cb_token)
 
@@ -495,6 +521,22 @@ async def create_research(
         conversation_id = getattr(request, 'conversation_id', None) or "default"
         history = get_effective_conversation_history(request, user, db, conversation_id)
 
+        style_decision = sanitize_style_request(request.query)
+        safe_query = style_decision.query
+        history = sanitize_conversation_history(history)
+
+        if style_decision.triggered and not safe_query:
+            guardrail_response = build_style_only_response(request.query)
+            save_conversation_turns(
+                conversation_id=conversation_id,
+                original_query=request.query,
+                result=guardrail_response,
+                user=user,
+                session_id=getattr(request, "session_id", None),
+                db=db,
+            )
+            return guardrail_response
+
         # Resolve first/previous query requests from ordered user turns.
         # This is deterministic conversation memory, not financial research.
         from app.services.conversation_memory import (
@@ -506,7 +548,7 @@ async def create_research(
         if recall_mode:
             recalled_query = get_recalled_user_query(
                 history,
-                current_query=request.query,
+                current_query=safe_query,
                 mode=recall_mode,
             )
             if recalled_query:
@@ -544,7 +586,7 @@ async def create_research(
 
         # 1. Context-aware query resolution
         resolution = await query_resolver.resolve_query(
-            request.query,
+            safe_query,
             conversation_history=history
         )
 
@@ -594,7 +636,7 @@ async def create_research(
 
         # 3. Domain validation on resolved query
         validation_result = await query_validator.validate_query(
-            request.query,
+            safe_query,
             conversation_history=history,
             resolved_query=resolution.resolved_query
         )
@@ -677,11 +719,12 @@ async def create_research(
             session_id=session_id_val,
             conversation_id=conversation_id,
             conversation_history=history,
-            original_query=request.query,
+            original_query=safe_query,
             resolved_query=resolution.resolved_query,
             conversation_intent=resolution.intent.value,
             allow_semantic_cache=not bool(pii_result and pii_result.has_pii)
         )
+        result = apply_style_guardrail_to_response(result, style_decision)
         
         # Attach PII audit metadata to response if PII was detected
         if pii_result and pii_result.has_pii:
