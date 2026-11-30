@@ -77,6 +77,7 @@ document.addEventListener('DOMContentLoaded', () => {
     restoreAuthSession();
     checkUrlPrompt();
     updateActiveDocBanner();
+    syncWelcomeScreen();
     toggleSendButton();
 });
 
@@ -93,6 +94,14 @@ function checkUrlPrompt() {
     } catch (e) {
         console.error('Error parsing initial prompt:', e);
     }
+}
+
+function syncWelcomeScreen() {
+    if (!welcomeScreen || !messagesContainer) return;
+    const hasMessages = Boolean(messagesContainer.querySelector('.message'));
+    welcomeScreen.hidden = hasMessages;
+    welcomeScreen.setAttribute('aria-hidden', hasMessages ? 'true' : 'false');
+    welcomeScreen.style.display = hasMessages ? 'none' : 'flex';
 }
 
 // Event Listeners
@@ -447,7 +456,7 @@ function startNewChat() {
     messageInput.value = '';
     autoResizeTextarea();
     setProcessingState(false);
-    welcomeScreen.style.display = 'flex';
+    syncWelcomeScreen();
     updateFileCount();
     messageInput.focus();
 }
@@ -517,6 +526,8 @@ async function handleSendMessage() {
     }
 
     hideInputError();
+    welcomeScreen.hidden = true;
+    welcomeScreen.setAttribute('aria-hidden', 'true');
     welcomeScreen.style.display = 'none';
 
     // Add user message (with attached file badges if any)
@@ -1095,6 +1106,11 @@ function addMessage(role, content, metadata = {}) {
     `;
 
     messagesContainer.appendChild(messageDiv);
+    if (welcomeScreen) {
+        welcomeScreen.hidden = true;
+        welcomeScreen.setAttribute('aria-hidden', 'true');
+        welcomeScreen.style.display = 'none';
+    }
     scrollToBottom();
     
     // Auto-save messages
@@ -2185,6 +2201,9 @@ function loadChatById(chatId) {
         welcomeScreen.style.display = 'flex';
     }
     
+    // Keep the welcome / message state consistent after restoring local history.
+    syncWelcomeScreen();
+
     // Update active state in sidebar
     renderChatHistory();
     
