@@ -45,6 +45,7 @@ myenv/
 
 # Data
 data/uploads/*
+data/fastembed/*
 !data/uploads/.gitkeep
 *.db
 *.sqlite
