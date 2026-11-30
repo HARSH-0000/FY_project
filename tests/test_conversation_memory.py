@@ -155,6 +155,52 @@ def test_merge_appends_current_query_even_when_it_repeats_a_persisted_query():
     assert merged[-1]["content"] == "What is GDP?"
 
 
+def test_full_browser_transcript_restores_history_after_server_restart():
+    supplied = [
+        {"role": "user", "content": "Explain monetary policy."},
+        {"role": "assistant", "content": "Monetary policy is ..."},
+        {"role": "user", "content": "Compare repo rate and reverse repo rate."},
+        {"role": "assistant", "content": "The repo rate ..."},
+    ]
+
+    merged = merge_conversation_history(
+        persisted_history=[],
+        supplied_history=supplied,
+        current_query="what was my first query",
+    )
+
+    assert get_recalled_user_query(
+        merged,
+        current_query="what was my first query",
+        mode="first",
+    ) == "Explain monetary policy."
+
+
+def test_full_browser_transcript_wins_over_partial_server_history():
+    persisted = [
+        {"role": "user", "content": "Compare repo rate and reverse repo rate."},
+        {"role": "assistant", "content": "The repo rate ..."},
+    ]
+    supplied = [
+        {"role": "user", "content": "Explain monetary policy."},
+        {"role": "assistant", "content": "Monetary policy is ..."},
+        {"role": "user", "content": "Compare repo rate and reverse repo rate."},
+        {"role": "assistant", "content": "The repo rate ..."},
+    ]
+
+    merged = merge_conversation_history(
+        persisted_history=persisted,
+        supplied_history=supplied,
+        current_query="what was my first query",
+    )
+
+    assert get_recalled_user_query(
+        merged,
+        current_query="what was my first query",
+        mode="first",
+    ) == "Explain monetary policy."
+
+
 def test_normalizer_ignores_html_case_and_punctuation():
     assert normalize_turn_content("<p>What was my previous query?</p>") == (
         normalize_turn_content("WHAT WAS MY PREVIOUS QUERY")
