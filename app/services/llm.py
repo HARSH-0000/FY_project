@@ -245,6 +245,17 @@ class LLMService:
         and bounded 429 backoff.
         If stream_to_user is True and stream_chunk_callback is active, tokens stream live.
         """
+        # Defense in depth: route-level sanitization handles user requests, while
+        # this system-level rule also covers agent calls and untrusted document context.
+        system_prompt = (
+            system_prompt.rstrip()
+            + "\n\nSTYLE SAFETY POLICY: Do not imitate or impersonate a living person "
+            "or public figure's exact voice or distinctive style. If asked, briefly "
+            "decline that style request and continue the task in a neutral, professional "
+            "tone. Broad non-personal tone traits (for example, concise, formal, or "
+            "analytical) are allowed."
+        )
+
         callback = stream_chunk_callback.get()
         if stream_to_user and callback is not None:
             chunks = []

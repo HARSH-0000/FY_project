@@ -14,6 +14,12 @@ from app.services.document_service import document_service
 from app.services.document_store import document_store
 from app.agents.document_analysis import document_analysis_agent
 from app.services.pii_detector import pii_service
+from app.services.style_guardrails import (
+    sanitize_style_request,
+    sanitize_conversation_history,
+    apply_style_guardrail_to_response,
+    build_style_only_response,
+)
 
 router = APIRouter()
 
@@ -30,17 +36,26 @@ async def analyze_documents(
     Analyze uploaded documents or answer follow-up questions for a session document.
     """
     try:
-        # PII Protection for query
+        original_query = query
+        style_decision = sanitize_style_request(query)
+        query = style_decision.query
+
+        # If the user supplied only a style instruction, do not call an agent.
+        if style_decision.triggered and not query:
+            return build_style_only_response(original_query)
+
+        # PII Protection for the remaining user question.
         if settings.PII_DETECTION_ENABLED:
             query, _ = pii_service.redact(query, policy=settings.PII_POLICY)
 
-        # Parse conversation history if provided
+        # Parse and sanitize prior turns before placing them in agent context.
         history_list = []
         if conversation_history:
             try:
                 history_list = json.loads(conversation_history)
             except Exception:
                 history_list = []
+        history_list = sanitize_conversation_history(history_list)
 
         # Case 1: New file(s) uploaded
         if files and len(files) > 0 and files[0].filename:
@@ -85,8 +100,13 @@ async def analyze_documents(
                 conversation_history=history_list
             )
 
+            answer_response = apply_style_guardrail_to_response(
+                {"answer": result.get("answer", "")},
+                style_decision,
+            )
             return {
-                "answer": result.get("answer", ""),
+                "answer": answer_response.get("answer", ""),
+                "style_guardrail": answer_response.get("style_guardrail"),
                 "documents": [d["filename"] for d in ingested_docs],
                 "document_ids": [d["document_id"] for d in ingested_docs],
                 "primary_document_id": ingested_docs[0]["document_id"],
@@ -138,8 +158,13 @@ async def analyze_documents(
 
             doc_names = [d["filename"] for d in session_docs]
             is_general = result.get("is_general_query", False)
+            answer_response = apply_style_guardrail_to_response(
+                {"answer": result.get("answer", "")},
+                style_decision,
+            )
             return {
-                "answer": result.get("answer", ""),
+                "answer": answer_response.get("answer", ""),
+                "style_guardrail": answer_response.get("style_guardrail"),
                 "documents": [] if is_general else doc_names,
                 "document_ids": [d["document_id"] for d in session_docs],
                 "source_pages": result.get("source_pages", []),
