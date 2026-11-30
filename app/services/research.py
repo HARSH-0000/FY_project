@@ -87,7 +87,8 @@ class ResearchService:
         conversation_history: Optional[List[Dict]] = None,
         original_query: Optional[str] = None,
         resolved_query: Optional[str] = None,
-        conversation_intent: Optional[str] = None
+        conversation_intent: Optional[str] = None,
+        allow_semantic_cache: bool = True
     ) -> Dict:
         """
         Execute research workflow for a query with caching and persistent memory.
@@ -220,12 +221,14 @@ class ResearchService:
                     cached["trace_id"] = get_current_trace_id()
                     return cached
 
-                semantic_match = await semantic_cache_service.search(
-                    query=cache_query,
-                    scope=cache_scope,
-                    context=context_fingerprint,
-                    entities=entity_signature
-                )
+                semantic_match = None
+                if allow_semantic_cache:
+                    semantic_match = await semantic_cache_service.search(
+                        query=cache_query,
+                        scope=cache_scope,
+                        context=context_fingerprint,
+                        entities=entity_signature
+                    )
                 if semantic_match:
                     cached = semantic_match["result"]
                     cached["cached"] = True
@@ -372,7 +375,7 @@ class ResearchService:
 
                     # Semantic reuse is restricted to stable SIMPLE responses.
                     # Verification/current-data and complex answers stay exact-only.
-                    if str(tier).upper() == "SIMPLE":
+                    if str(tier).upper() == "SIMPLE" and allow_semantic_cache:
                         await semantic_cache_service.store(
                             query=cache_query,
                             result=cache_payload,
