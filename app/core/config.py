@@ -45,6 +45,8 @@ class Settings(BaseSettings):
     # Semantic response caching (Redis 8+ vector search)
     SEMANTIC_CACHE_ENABLED: bool = True
     SEMANTIC_CACHE_MODEL: str = "sentence-transformers/all-MiniLM-L6-v2"
+    SEMANTIC_CACHE_MODEL_CACHE_DIR: str = "data/fastembed"
+    SEMANTIC_CACHE_EMBEDDING_THREADS: int = 2
     SEMANTIC_CACHE_THRESHOLD: float = 0.92
     SEMANTIC_CACHE_TOP_K: int = 5
 
