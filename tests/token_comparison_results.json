@@ -1,0 +1,57 @@
+{
+  "single_llm": {
+    "llm_calls": 1,
+    "input_tokens": 75,
+    "output_tokens": 3878,
+    "total_tokens": 3953,
+    "duration_ms": 11825.92511177063,
+    "cost_usd": 0.0003953,
+    "breakdown": {
+      "System Prompt": 26,
+      "User Query": 49,
+      "LLM Response": 3878
+    }
+  },
+  "rag": {
+    "llm_calls": 1,
+    "input_tokens": 503,
+    "output_tokens": 2631,
+    "total_tokens": 3134,
+    "duration_ms": 13933.184146881104,
+    "cost_usd": 0.00031340000000000003,
+    "breakdown": {
+      "System Prompt": 24,
+      "Search Context": 364,
+      "User Query": 49,
+      "LLM Response": 2631
+    }
+  },
+  "single_agent": {
+    "llm_calls": 1,
+    "input_tokens": 1561,
+    "output_tokens": 51,
+    "total_tokens": 1612,
+    "duration_ms": 3136.976957321167,
+    "cost_usd": 0.00016120000000000002,
+    "breakdown": {
+      "System Prompt": 1512,
+      "User Query": 49,
+      "Agent Response": 51
+    }
+  },
+  "multi_agent": {
+    "llm_calls": 6,
+    "input_tokens": 14156,
+    "output_tokens": 5041,
+    "total_tokens": 19197,
+    "duration_ms": 107118.57485771179,
+    "cost_usd": 0.0019197000000000003,
+    "breakdown": {
+      "Router Agent": 1055,
+      "Planner Agent": 1559,
+      "Reader Agents (2x)": 8698,
+      "Writer Agent": 5385,
+      "Critic Agent": 2500
+    }
+  }
+}

@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Streaming Research Test</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            max-width: 800px;
+            margin: 50px auto;
+            padding: 20px;
+            background: #f5f5f5;
+        }
+        .container {
+            background: white;
+            padding: 30px;
+            border-radius: 10px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        h1 {
+            color: #333;
+            margin-bottom: 20px;
+        }
+        input {
+            width: 100%;
+            padding: 12px;
+            font-size: 16px;
+            border: 2px solid #ddd;
+            border-radius: 5px;
+            margin-bottom: 15px;
+        }
+        button {
+            background: #4CAF50;
+            color: white;
+            padding: 12px 30px;
+            font-size: 16px;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            transition: background 0.3s;
+        }
+        button:hover {
+            background: #45a049;
+        }
+        button:disabled {
+            background: #ccc;
+            cursor: not-allowed;
+        }
+        #status {
+            margin: 20px 0;
+            padding: 15px;
+            background: #e3f2fd;
+            border-left: 4px solid #2196F3;
+            border-radius: 4px;
+            display: none;
+        }
+        #progress-bar {
+            width: 100%;
+            height: 8px;
+            background: #e0e0e0;
+            border-radius: 4px;
+            overflow: hidden;
+            margin: 15px 0;
+            display: none;
+        }
+        #progress-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #4CAF50, #8BC34A);
+            width: 0%;
+            transition: width 0.3s ease;
+        }
+        #result {
+            margin-top: 20px;
+            padding: 20px;
+            background: #f9f9f9;
+            border-radius: 5px;
+            display: none;
+            white-space: pre-wrap;
+            max-height: 600px;
+            overflow-y: auto;
+        }
+        .error {
+            background: #ffebee !important;
+            border-left-color: #f44336 !important;
+            color: #c62828;
+        }
+        .timestamp {
+            font-size: 12px;
+            color: #666;
+            margin-left: 10px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🚀 Streaming Research Test</h1>
+        <p>Test the new Server-Sent Events (SSE) streaming endpoint</p>
+        
+        <input type="text" id="query" placeholder="Enter your research query..." value="What is compound interest?">
+        <button id="submitBtn" onclick="testStreaming()">Start Research</button>
+        
+        <div id="progress-bar">
+            <div id="progress-fill"></div>
+        </div>
+        
+        <div id="status"></div>
+        <div id="result"></div>
+    </div>
+
+    <script>
+        let eventSource = null;
+
+        function testStreaming() {
+            const query = document.getElementById('query').value.trim();
+            if (!query) {
+                alert('Please enter a query');
+                return;
+            }
+
+            const statusDiv = document.getElementById('status');
+            const resultDiv = document.getElementById('result');
+            const progressBar = document.getElementById('progress-bar');
+            const progressFill = document.getElementById('progress-fill');
+            const submitBtn = document.getElementById('submitBtn');
+
+            // Reset UI
+            statusDiv.style.display = 'block';
+            statusDiv.className = '';
+            statusDiv.innerHTML = 'Connecting...';
+            resultDiv.style.display = 'none';
+            resultDiv.innerHTML = '';
+            progressBar.style.display = 'block';
+            progressFill.style.width = '0%';
+            submitBtn.disabled = true;
+
+            // Close existing connection
+            if (eventSource) {
+                eventSource.close();
+            }
+
+            // Create EventSource for SSE
+            // Note: EventSource doesn't support POST, so we need to use fetch with streaming
+            fetch('http://localhost:8001/api/research/stream', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify({ query: query })
+            })
+            .then(response => {
+                const reader = response.body.getReader();
+                const decoder = new TextDecoder();
+
+                function readStream() {
+                    reader.read().then(({ done, value }) => {
+                        if (done) {
+                            submitBtn.disabled = false;
+                            return;
+                        }
+
+                        const chunk = decoder.decode(value, { stream: true });
+                        const lines = chunk.split('\n');
+
+                        lines.forEach(line => {
+                            if (line.startsWith('data: ')) {
+                                const data = line.substring(6);
+                                try {
+                                    const event = JSON.parse(data);
+                                    handleStreamEvent(event);
+                                } catch (e) {
+                                    console.error('Failed to parse SSE data:', e);
+                                }
+                            }
+                        });
+
+                        readStream();
+                    }).catch(error => {
+                        statusDiv.innerHTML = `Error: ${error.message}`;
+                        statusDiv.classList.add('error');
+                        submitBtn.disabled = false;
+                    });
+                }
+
+                readStream();
+            })
+            .catch(error => {
+                statusDiv.innerHTML = `Connection error: ${error.message}`;
+                statusDiv.classList.add('error');
+                submitBtn.disabled = false;
+                progressBar.style.display = 'none';
+            });
+        }
+
+        function handleStreamEvent(event) {
+            const statusDiv = document.getElementById('status');
+            const resultDiv = document.getElementById('result');
+            const progressFill = document.getElementById('progress-fill');
+            const timestamp = new Date().toLocaleTimeString();
+
+            switch (event.type) {
+                case 'status':
+                    statusDiv.innerHTML = `${event.message} <span class="timestamp">${timestamp}</span>`;
+                    if (event.progress) {
+                        progressFill.style.width = event.progress + '%';
+                    }
+                    break;
+
+                case 'result':
+                    resultDiv.style.display = 'block';
+                    resultDiv.innerHTML = '<h3>✅ Research Complete!</h3><pre>' + 
+                        JSON.stringify(event.data, null, 2) + '</pre>';
+                    break;
+
+                case 'error':
+                    statusDiv.innerHTML = `❌ Error: ${event.message}`;
+                    statusDiv.classList.add('error');
+                    break;
+
+                case 'done':
+                    statusDiv.innerHTML = '✅ Stream completed! <span class="timestamp">' + timestamp + '</span>';
+                    document.getElementById('submitBtn').disabled = false;
+                    break;
+            }
+        }
+
+        // Allow Enter key to submit
+        document.getElementById('query').addEventListener('keypress', function(e) {
+            if (e.key === 'Enter') {
+                testStreaming();
+            }
+        });
+    </script>
+</body>
+</html>

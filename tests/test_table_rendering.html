@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Table Rendering Test</title>
+    <style>
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            background: #0f0f0f;
+            color: #ececec;
+            padding: 20px;
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+        
+        .test-section {
+            margin: 30px 0;
+            padding: 20px;
+            background: #1a1a1a;
+            border-radius: 8px;
+        }
+        
+        h2 {
+            color: #10a37f;
+            margin-bottom: 15px;
+        }
+        
+        .answer-section {
+            margin: 20px 0;
+        }
+        
+        .section-title {
+            font-size: 18px;
+            font-weight: 600;
+            margin-bottom: 12px;
+            color: #ececec;
+        }
+        
+        .table-wrapper {
+            overflow-x: auto;
+            border-radius: 8px;
+            background: #2a2a2a;
+        }
+        
+        .data-table {
+            width: 100%;
+            border-collapse: collapse;
+            background: #2a2a2a;
+        }
+        
+        .data-table thead {
+            background: #2a2a2a;
+            border-bottom: 2px solid #3a3a3a;
+        }
+        
+        .data-table th {
+            padding: 12px 16px;
+            text-align: left;
+            font-weight: 600;
+            color: #ececec;
+        }
+        
+        .data-table tbody tr {
+            border-bottom: 1px solid #3a3a3a;
+            transition: background 0.15s;
+        }
+        
+        .data-table tbody tr:hover {
+            background: #2d2d2d;
+        }
+        
+        .data-table td {
+            padding: 12px 16px;
+            color: #ececec;
+        }
+        
+        .data-table td:first-child {
+            font-weight: 500;
+        }
+        
+        .table-sources {
+            margin-top: 12px;
+            padding: 8px 12px;
+            background: #2a2a2a;
+            border-radius: 6px;
+            font-size: 13px;
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+            align-items: center;
+        }
+        
+        .table-sources .sources-label {
+            color: #8e8e8e;
+            font-weight: 500;
+            margin-right: 4px;
+        }
+        
+        .table-sources .citation-badge {
+            display: inline-block;
+            padding: 2px 8px;
+            background: #10a37f;
+            color: white;
+            border-radius: 4px;
+            font-size: 12px;
+            font-weight: 500;
+        }
+        
+        pre {
+            background: #2a2a2a;
+            padding: 15px;
+            border-radius: 6px;
+            overflow-x: auto;
+            font-size: 13px;
+        }
+    </style>
+</head>
+<body>
+    <h1>Table Rendering Fix Test</h1>
+    
+    <div class="test-section">
+        <h2>Test 1: Object-based Rows (Fixed Format)</h2>
+        <p>This is the format the Writer Agent currently outputs:</p>
+        <div id="test1"></div>
+    </div>
+    
+    <div class="test-section">
+        <h2>Test 2: Array-based Rows (Legacy Format)</h2>
+        <p>This format should still work for backwards compatibility:</p>
+        <div id="test2"></div>
+    </div>
+    
+    <div class="test-section">
+        <h2>Raw JSON Data</h2>
+        <pre id="jsonData"></pre>
+    </div>
+
+    <script>
+        // Helper function to escape HTML
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+
+        // Render table function (same as in app.js)
+        function renderTable(section) {
+            if (!section.columns || !section.rows) {
+                return '<p>Invalid table format</p>';
+            }
+
+            let html = `<div class="answer-section table-section">`;
+            
+            if (section.title) {
+                html += `<h3 class="section-title">${escapeHtml(section.title)}</h3>`;
+            }
+
+            html += '<div class="table-wrapper"><table class="data-table">';
+            
+            // Table header
+            html += '<thead><tr>';
+            section.columns.forEach(col => {
+                html += `<th>${escapeHtml(col)}</th>`;
+            });
+            html += '</tr></thead>';
+
+            // Table body
+            html += '<tbody>';
+            section.rows.forEach(row => {
+                html += '<tr>';
+                
+                // Handle both array and object rows
+                if (Array.isArray(row)) {
+                    // Row is an array - use cells directly
+                    row.forEach(cell => {
+                        html += `<td>${escapeHtml(String(cell))}</td>`;
+                    });
+                } else if (typeof row === 'object') {
+                    // Row is an object - map column names to values
+                    section.columns.forEach(colName => {
+                        const cellValue = row[colName] !== undefined ? row[colName] : '';
+                        html += `<td>${escapeHtml(String(cellValue))}</td>`;
+                    });
+                } else {
+                    // Unexpected format - show raw value
+                    html += `<td>${escapeHtml(String(row))}</td>`;
+                }
+                
+                html += '</tr>';
+            });
+            html += '</tbody>';
+
+            html += '</table></div>';
+            
+            // Add source citations if present
+            if (section.source_citations && section.source_citations.length > 0) {
+                html += '<div class="table-sources">';
+                html += '<span class="sources-label">Sources: </span>';
+                section.source_citations.forEach((citation, idx) => {
+                    html += `<span class="citation-badge">${escapeHtml(citation)}</span>`;
+                    if (idx < section.source_citations.length - 1) html += ' ';
+                });
+                html += '</div>';
+            }
+            
+            html += '</div>';
+
+            return html;
+        }
+
+        // Test data - Object-based rows (current Writer Agent format)
+        const tableDataObject = {
+            "type": "table",
+            "title": "Key Differences Between Simple and Compound Interest",
+            "columns": [
+                "Metric",
+                "Simple Interest",
+                "Compound Interest",
+                "Illustrative Example (FY2026)"
+            ],
+            "rows": [
+                {
+                    "Metric": "Calculation Basis",
+                    "Simple Interest": "Principal only",
+                    "Compound Interest": "Principal + accumulated interest",
+                    "Illustrative Example (FY2026)": "P=$10,000, r=5%, t=3 years"
+                },
+                {
+                    "Metric": "Formula",
+                    "Simple Interest": "I = P × r × t",
+                    "Compound Interest": "A = P(1 + r/n)^(nt)",
+                    "Illustrative Example (FY2026)": "See formulas above"
+                },
+                {
+                    "Metric": "Interest Earned / Paid",
+                    "Simple Interest": "Interest: $1,500 (FY2026)",
+                    "Compound Interest": "Amount: $11,576.25 (FY2026); Interest: $1,576.25",
+                    "Illustrative Example (FY2026)": "Compound annually (n=1)"
+                }
+            ],
+            "source_citations": ["[2]", "[3]", "[4]", "[5]", "[6]"]
+        };
+
+        // Test data - Array-based rows (legacy format)
+        const tableDataArray = {
+            "type": "table",
+            "title": "Impact of Compounding Frequency (FY2026)",
+            "columns": [
+                "Compounding Frequency (n per year)",
+                "Future Value A",
+                "Total Interest Earned",
+                "Period"
+            ],
+            "rows": [
+                ["Annually (n=1)", "$11,576.25 (FY2026)", "$1,576.25 (FY2026)", "3 years"],
+                ["Semi-annually (n=2)", "$11,610.51 (FY2026)", "$1,610.51 (FY2026)", "3 years"],
+                ["Quarterly (n=4)", "$11,639.38 (FY2026)", "$1,639.38 (FY2026)", "3 years"],
+                ["Monthly (n=12)", "$11,662.48 (FY2026)", "$1,662.48 (FY2026)", "3 years"]
+            ],
+            "source_citations": ["[3]"]
+        };
+
+        // Render tests
+        document.getElementById('test1').innerHTML = renderTable(tableDataObject);
+        document.getElementById('test2').innerHTML = renderTable(tableDataArray);
+        document.getElementById('jsonData').textContent = JSON.stringify({
+            objectBased: tableDataObject,
+            arrayBased: tableDataArray
+        }, null, 2);
+    </script>
+</body>
+</html>
