@@ -31,6 +31,7 @@ class Settings(BaseSettings):
     DOCUMENT_EMBEDDING_THREADS: int = 2
     DOCUMENT_HYBRID_CANDIDATES: int = 30
     DOCUMENT_RRF_K: int = 60
+    DOCUMENT_MIN_VECTOR_SIMILARITY: float = 0.42
     
     # Research Configuration
     MAX_RETRIES: int = 2
