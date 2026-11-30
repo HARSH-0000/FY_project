@@ -109,6 +109,7 @@ def _clean_query_shell(text: str) -> str:
         text,
         flags=re.IGNORECASE,
     )
+    text = text.strip(" \t\r\n,;:.-!?")
     text = re.sub(
         r"\b(?:please\s+)?(?:answer|respond|reply|write|speak|talk|say|sound|"
         r"imitate|mimic|impersonate|copy|emulate|use|adopt)\s*$",
