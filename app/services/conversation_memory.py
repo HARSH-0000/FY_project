@@ -86,6 +86,7 @@ def get_recalled_user_query(
 def merge_conversation_history(
     persisted_history: Optional[List[Dict[str, Any]]],
     supplied_history: Optional[List[Dict[str, Any]]],
+    current_query: Optional[str] = None,
 ) -> List[Dict[str, str]]:
     """
     Merge server-persisted turns with browser-supplied turns.
@@ -98,30 +99,48 @@ def merge_conversation_history(
     persisted = _clean_history(persisted_history)
     supplied = _clean_history(supplied_history)
 
+    # The frontend normally includes the new user message in its history
+    # payload. Separate it before merging so an identical repeated question
+    # is not mistaken for an older stored occurrence. Re-append the current
+    # request as the final turn after merging.
+    normalized_current = normalize_turn_content(current_query)
+    if normalized_current:
+        for index in range(len(supplied) - 1, -1, -1):
+            turn = supplied[index]
+            if (
+                turn["role"] == "user"
+                and normalize_turn_content(turn["content"]) == normalized_current
+            ):
+                supplied.pop(index)
+                break
+
     if not persisted:
-        return supplied
-    if not supplied:
-        return persisted
+        merged = supplied
+    elif not supplied:
+        merged = persisted
+    else:
+        existing_counts = Counter(
+            normalize_turn_content(turn["content"])
+            for turn in persisted
+            if turn["role"] == "user"
+        )
 
-    existing_counts = Counter(
-        normalize_turn_content(turn["content"])
-        for turn in persisted
-        if turn["role"] == "user"
-    )
+        merged = list(persisted)
+        for turn in supplied:
+            if turn["role"] != "user":
+                continue
+            normalized = normalize_turn_content(turn["content"])
+            if not normalized:
+                continue
+            if existing_counts[normalized] > 0:
+                existing_counts[normalized] -= 1
+                continue
+            merged.append(turn)
 
-    merged = list(persisted)
-    for turn in supplied:
-        if turn["role"] != "user":
-            continue
-        normalized = normalize_turn_content(turn["content"])
-        if not normalized:
-            continue
-        if existing_counts[normalized] > 0:
-            existing_counts[normalized] -= 1
-            continue
-        merged.append(turn)
-
+    if current_query and str(current_query).strip():
+        merged.append({"role": "user", "content": str(current_query).strip()})
     return merged
+
 
 
 def _clean_history(history: Optional[List[Dict[str, Any]]]) -> List[Dict[str, str]]:
