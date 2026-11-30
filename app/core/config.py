@@ -23,6 +23,14 @@ class Settings(BaseSettings):
     MAX_UPLOAD_SIZE_MB: int = 50
     ALLOWED_FILE_TYPES: str = "pdf,png,jpg,jpeg,webp,docx,txt"
     MAX_DOCUMENT_PAGES: int = 100
+
+    # Document intelligence / hybrid retrieval
+    DOCUMENT_PARSER_BACKEND: Literal["auto", "docling", "legacy"] = "auto"
+    DOCUMENT_EMBEDDING_MODEL: str = "BAAI/bge-small-en-v1.5"
+    DOCUMENT_EMBEDDING_CACHE_DIR: str = "data/fastembed"
+    DOCUMENT_EMBEDDING_THREADS: int = 2
+    DOCUMENT_HYBRID_CANDIDATES: int = 30
+    DOCUMENT_RRF_K: int = 60
     
     # Research Configuration
     MAX_RETRIES: int = 2
