@@ -222,9 +222,9 @@ async def stream_research(
                     session_id=getattr(request, "session_id", None),
                     db=db,
                 )
-                yield f"data: {json.dumps({'type': 'chunk', 'text': guardrail_response['answer']})}\\n\\n"
-                yield f"data: {json.dumps({'type': 'result', 'data': guardrail_response})}\\n\\n"
-                yield f"data: {json.dumps({'type': 'done'})}\\n\\n"
+                yield f"data: {json.dumps({'type': 'chunk', 'text': guardrail_response['answer']})}\n\n"
+                yield f"data: {json.dumps({'type': 'result', 'data': guardrail_response})}\n\n"
+                yield f"data: {json.dumps({'type': 'done'})}\n\n"
                 return
 
             # Handle query recall here as well so both JSON and SSE endpoints
@@ -237,7 +237,7 @@ async def stream_research(
             if recall_mode:
                 recalled_query = get_recalled_user_query(
                     history,
-                    current_query=request.query,
+                    current_query=safe_query,
                     mode=recall_mode,
                 )
                 if recalled_query:
@@ -544,7 +544,7 @@ async def create_research(
             get_recalled_user_query,
         )
 
-        recall_mode = classify_query_recall_request(request.query)
+        recall_mode = classify_query_recall_request(safe_query)
         if recall_mode:
             recalled_query = get_recalled_user_query(
                 history,
