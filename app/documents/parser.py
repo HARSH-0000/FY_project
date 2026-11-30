@@ -44,7 +44,7 @@ class DocumentParser:
                         "DOCUMENT_PARSER_BACKEND=docling but Docling is not installed. "
                         "Install requirements-docling.txt."
                     )
-                logger.info("Docling is not installed; using the legacy %s parser.", file_type)
+                logger.info("Using the legacy %s parser.", file_type)
             logger.info(f"Parsing document: {file_path} (type: {file_type})")
 
             if file_type == "pdf":
