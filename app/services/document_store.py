@@ -254,6 +254,36 @@ class DocumentStore:
             params.append(page_number)
         where_clause = (" AND " + " AND ".join(filters)) if filters else ""
         candidate_k = max(top_k * 4, settings.DOCUMENT_HYBRID_CANDIDATES)
+
+        # A direct page request is an explicit location constraint, not a semantic
+        # ranking task. Preserve the page's natural reading order.
+        if page_number is not None:
+            try:
+                with sqlite3.connect(self.db_path) as conn:
+                    conn.row_factory = sqlite3.Row
+                    cursor = conn.cursor()
+                    sql = """
+                        SELECT chunk_id, document_id, filename, page_number, content
+                        FROM document_chunks c WHERE c.page_number = ?
+                    """
+                    page_params: List[Any] = [page_number]
+                    if document_id:
+                        sql += " AND c.document_id = ?"
+                        page_params.append(document_id)
+                    elif session_id:
+                        sql += " AND c.session_id = ?"
+                        page_params.append(session_id)
+                    sql += " ORDER BY c.chunk_index ASC LIMIT ?"
+                    page_params.append(top_k)
+                    cursor.execute(sql, page_params)
+                    page_rows = [dict(row) for row in cursor.fetchall()]
+                    if page_rows:
+                        for row in page_rows:
+                            row["retrieval_method"] = "page"
+                        return page_rows
+            except sqlite3.Error as exc:
+                logger.warning("Page-specific retrieval failed; continuing with hybrid search: %s", exc)
+
         bm25_rows: List[Dict[str, Any]] = []
         vector_rows: List[Dict[str, Any]] = []
 
