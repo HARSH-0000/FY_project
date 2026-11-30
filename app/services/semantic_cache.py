@@ -163,7 +163,7 @@ class SemanticCacheService:
         normalized_query = re.sub(r"[^a-z0-9]+", " ", query.casefold()).strip()
         for company_name, (canonical_symbol, *aliases_to_remove) in aliases.items():
             if re.search(
-                rf"\\b{re.escape(company_name.casefold())}\\b",
+                rf"\b{re.escape(company_name.casefold())}\b",
                 normalized_query,
             ):
                 entities.difference_update(aliases_to_remove)
