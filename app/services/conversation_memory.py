@@ -118,7 +118,7 @@ def merge_conversation_history(
     # Prefer the source with broader user-turn coverage. A short browser payload
     # must not hide older server history; a full browser transcript can restore
     # history after a server/container restart.
-    if supplied and supplied_user_count >= persisted_user_count:
+    if supplied and supplied_user_count > persisted_user_count:
         merged = supplied
     else:
         merged = persisted
