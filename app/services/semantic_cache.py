@@ -127,11 +127,49 @@ class SemanticCacheService:
         try:
             from app.services.memory import memory_service
 
-            entities = sorted(set(memory_service.extract_companies_from_query(query)))
+            entities = set(memory_service.extract_companies_from_query(query))
         except Exception:
-            entities = []
+            entities = set()
 
-        raw_entities = ",".join(entities) if entities else "no-known-entity"
+        # Normalize common company-name aliases to the same canonical symbol.
+        # This prevents "Axis Bank" and "AXISBANK" from entering different cache scopes.
+        aliases = {
+            "HDFC BANK": ("HDFCBANK", "HDFC"),
+            "ICICI BANK": ("ICICIBANK", "ICICI"),
+            "AXIS BANK": ("AXISBANK", "AXIS"),
+            "KOTAK MAHINDRA BANK": ("KOTAKBANK", "KOTAK"),
+            "STATE BANK OF INDIA": ("SBIN", "SBI"),
+            "PUNJAB NATIONAL BANK": ("PNB",),
+            "BANK OF BARODA": ("BANKBARODA",),
+            "CANARA BANK": ("CANBK",),
+            "IDFC FIRST BANK": ("IDFCFIRSTB",),
+            "BAJAJ FINANCE": ("BAJFINANCE",),
+            "LARSEN AND TOUBRO": ("LT",),
+            "RELIANCE INDUSTRIES": ("RELIANCE",),
+            "TATA CONSULTANCY SERVICES": ("TCS",),
+            "TATA MOTORS": ("TATAMOTORS",),
+            "TATA STEEL": ("TATASTEEL",),
+            "BHARTI AIRTEL": ("BHARTIARTL",),
+            "SUN PHARMA": ("SUNPHARMA",),
+            "HINDUSTAN UNILEVER": ("HINDUNILVR",),
+            "ASIAN PAINTS": ("ASIANPAINT",),
+            "ULTRATECH CEMENT": ("ULTRACEMCO",),
+            "HCL TECHNOLOGIES": ("HCLTECH",),
+            "TECH MAHINDRA": ("TECHM",),
+            "JSW STEEL": ("JSWSTEEL",),
+            "ADANI ENTERPRISES": ("ADANIENT",),
+            "ADANI PORTS": ("ADANIPORTS",),
+        }
+        normalized_query = re.sub(r"[^a-z0-9]+", " ", query.casefold()).strip()
+        for company_name, (canonical_symbol, *aliases_to_remove) in aliases.items():
+            if re.search(
+                rf"\\b{re.escape(company_name.casefold())}\\b",
+                normalized_query,
+            ):
+                entities.difference_update(aliases_to_remove)
+                entities.add(canonical_symbol)
+
+        raw_entities = ",".join(sorted(entities)) if entities else "no-known-entity"
         return hashlib.sha256(raw_entities.encode("utf-8")).hexdigest()[:24]
 
     @staticmethod
