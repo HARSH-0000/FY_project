@@ -77,21 +77,21 @@ class SimpleAgent:
                         "is_official": bool(item.get("is_official_source")),
                     })
                     search_context += (
-                        f"\\n[{len(sources)}] {item.get('title', 'Source')}\\n"
-                        f"URL: {url}\\nContent: {(item.get('content') or '')[:900]}\\n"
-                        f"Official source: {bool(item.get('is_official_source'))}\\n"
+                        f"\n[{len(sources)}] {item.get('title', 'Source')}\n"
+                        f"URL: {url}\nContent: {(item.get('content') or '')[:900]}\n"
+                        f"Official source: {bool(item.get('is_official_source'))}\n"
                     )
             except Exception as search_error:
                 logger.warning("Source retrieval unavailable for simple query: %s", search_error)
 
             if search_context:
                 user_msg += (
-                    "\\n\\nRetrieved sources (cite factual claims with [n] matching this list):\\n"
+                    "\n\nRetrieved sources (cite factual claims with [n] matching this list):\n"
                     + search_context
                 )
             else:
                 user_msg += (
-                    "\\n\\nNo external sources were retrieved. Do not invent citations "
+                    "\n\nNo external sources were retrieved. Do not invent citations "
                     "or claim current facts are verified; disclose this limitation."
                 )
 
