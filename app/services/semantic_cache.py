@@ -64,6 +64,7 @@ class SemanticCacheService:
         current_query: str,
         original_query: Optional[str] = None,
         memory_context: str = "",
+        conversation_intent: str = "FOLLOW_UP",
     ) -> str:
         """
         Fingerprint prior turns only. The current user message is removed so
@@ -93,8 +94,14 @@ class SemanticCacheService:
         ):
             turns.pop()
 
+        # Standalone NEW_QUERY requests should share the global (or user-scoped)
+        # semantic cache even when the conversation contains unrelated prior turns.
+        # Only referential FOLLOW_UP requests need a history-specific cache scope.
+        intent = str(conversation_intent or "NEW_QUERY").upper()
+        prior_turns = turns[-6:] if intent == "FOLLOW_UP" else []
         context_payload = {
-            "turns": turns[-6:],
+            "intent": intent,
+            "turns": prior_turns,
             "memory": (memory_context or "").strip(),
         }
         if not context_payload["turns"] and not context_payload["memory"]:
