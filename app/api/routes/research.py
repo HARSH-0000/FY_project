@@ -290,7 +290,8 @@ async def stream_research(
                         conversation_history=history,
                         original_query=request.query,
                         resolved_query=resolution.resolved_query,
-                        conversation_intent=resolution.intent.value
+                        conversation_intent=resolution.intent.value,
+                        allow_semantic_cache=not bool(pii_result and pii_result.has_pii)
                     )
                 finally:
                     await chunk_queue.put(None)
@@ -600,7 +601,8 @@ async def create_research(
             conversation_history=history,
             original_query=request.query,
             resolved_query=resolution.resolved_query,
-            conversation_intent=resolution.intent.value
+            conversation_intent=resolution.intent.value,
+            allow_semantic_cache=not bool(pii_result and pii_result.has_pii)
         )
         
         # Attach PII audit metadata to response if PII was detected
