@@ -986,8 +986,9 @@ body {
 
 /* Input disabled state */
 .input-wrapper.disabled {
+    /* Keep the wrapper interactive so the Stop button remains clickable.
+       Individual controls are disabled explicitly in setProcessingState(). */
     opacity: 0.6;
-    pointer-events: none;
 }
 
 .input-wrapper.disabled textarea {
