@@ -88,7 +88,7 @@ async def analyze_documents(
                 query=query,
                 session_id=session_id,
                 document_id=doc_id,
-                top_k=4
+                top_k=6
             )
 
             # Analyze with agent
