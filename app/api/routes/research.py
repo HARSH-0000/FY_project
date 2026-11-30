@@ -391,42 +391,7 @@ async def stream_research(
 
 
 @router.post("/api/research")
-async def create_research(request: ResearchRequest):
-    """
-    SIMPLIFIED VERSION - Execute research query directly.
-    """
-    try:
-        logger.info(f"Research request received: {request.query[:50]}")
-        
-        # Direct execution - bypass all validation for now
-        from app.services.research import research_service
-        
-        result = await research_service.execute_research(
-            query=request.query,
-            bypass_cache=False,
-            user_id=None,
-            session_id=None,
-            conversation_id="default",
-            conversation_history=[],
-            original_query=request.query,
-            resolved_query=request.query
-        )
-        
-        logger.info(f"Research completed successfully")
-        return result
-        
-    except Exception as e:
-        logger.error(f"RESEARCH FAILED: {e}")
-        import traceback
-        traceback.print_exc()
-        raise HTTPException(
-            status_code=500,
-            detail=f"Research failed: {str(e)}"
-        )
-
-
-@router.post("/api/research/ORIGINAL_BACKUP")
-async def create_research_original(
+async def create_research(
     request: ResearchRequest,
     authorization: Optional[str] = Header(None),
     db: Session = Depends(get_db)
@@ -449,6 +414,53 @@ async def create_research_original(
 
         conversation_id = getattr(request, 'conversation_id', None) or "default"
         history = get_effective_conversation_history(request, user, db, conversation_id)
+
+        # Handle explicit conversation-memory requests deterministically.
+        # These are not financial research queries and should not be sent to the
+        # research graph or blocked by the finance-domain validator.
+        import re
+        previous_question_request = re.fullmatch(
+            r"(?:what\\s+(?:was|is)\\s+my\\s+(?:previous|last)\\s+question|"
+            r"what\\s+did\\s+i\\s+ask\\s+(?:before|previously|last)|"
+            r"repeat\\s+my\\s+(?:previous|last)\\s+question)\\??",
+            request.query.strip(),
+            flags=re.IGNORECASE
+        )
+        if previous_question_request:
+            previous_user_question = next(
+                (
+                    str(turn.get("content", "")).strip()
+                    for turn in reversed(history)
+                    if turn.get("role") == "user"
+                    and str(turn.get("content", "")).strip()
+                    and str(turn.get("content", "")).strip().casefold() != request.query.strip().casefold()
+                ),
+                None
+            )
+            answer = (
+                f'Your previous question was: "{previous_user_question}"'
+                if previous_user_question
+                else "I can't find an earlier question in this conversation yet."
+            )
+            memory_result = {
+                "answer": answer,
+                "original_query": request.query,
+                "resolved_query": answer,
+                "evidence": [],
+                "sources": [],
+                "visualizations": [],
+                "route": "CONVERSATION_MEMORY",
+                "cached": False
+            }
+            save_conversation_turns(
+                conversation_id=conversation_id,
+                original_query=request.query,
+                result=memory_result,
+                user=user,
+                session_id=getattr(request, "session_id", None),
+                db=db
+            )
+            return memory_result
 
         # 1. Context-aware query resolution
         resolution = await query_resolver.resolve_query(
