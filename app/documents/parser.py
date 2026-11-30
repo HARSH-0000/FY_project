@@ -7,7 +7,8 @@ from typing import Dict, Any
 from app.documents.pdf_parser import pdf_parser
 from app.documents.image_parser import image_parser
 from app.documents.docx_parser import docx_parser
-from app.core import logger
+from app.core import logger, settings
+import importlib.util
 
 
 class DocumentParser:
@@ -28,6 +29,17 @@ class DocumentParser:
         """
         file_type = file_type.lower()
         try:
+            if file_type in {"pdf", "docx"} and settings.DOCUMENT_PARSER_BACKEND != "legacy":
+                docling_available = importlib.util.find_spec("docling") is not None
+                if docling_available:
+                    from app.documents.docling_parser import DoclingParser
+                    return DoclingParser().parse(file_path, file_type)
+                if settings.DOCUMENT_PARSER_BACKEND == "docling":
+                    raise RuntimeError(
+                        "DOCUMENT_PARSER_BACKEND=docling but Docling is not installed. "
+                        "Install requirements-docling.txt."
+                    )
+                logger.info("Docling is not installed; using the legacy %s parser.", file_type)
             logger.info(f"Parsing document: {file_path} (type: {file_type})")
 
             if file_type == "pdf":
