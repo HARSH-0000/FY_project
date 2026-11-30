@@ -698,7 +698,7 @@ async function handleResearch(query) {
             conversation_history: getRecentConversationTurns(200)
         };
 
-        const response = await fetch(apiUrl('/api/research'), {
+        const response = await fetch(apiUrl('/api/research/stream'), {
             method: 'POST',
             headers: {
                 'Content-Type': 'application/json',
@@ -730,7 +730,83 @@ async function handleResearch(query) {
             throw new Error(errorMessage);
         }
 
-        const data = await response.json();
+        // Consume the POST-based Server-Sent Events response incrementally.
+        // The stream endpoint emits JSON events: chunk, result, error, and done.
+        const reader = response.body?.getReader();
+        if (!reader) throw new Error('This browser does not support streaming responses.');
+
+        const decoder = new TextDecoder();
+        let buffer = '';
+        let streamedText = '';
+        let data = null;
+        let streamMessageId = null;
+        let streamMessageContent = null;
+        let streamError = null;
+
+        const renderStreamedText = () => {
+            if (!streamMessageId) {
+                streamMessageId = addMessage('assistant', '');
+                const messageNode = document.getElementById(streamMessageId);
+                streamMessageContent = messageNode?.querySelector('.message-content');
+            }
+            if (streamMessageContent) {
+                streamMessageContent.innerHTML = formatMarkdown(streamedText);
+                scrollToBottom();
+            }
+        };
+
+        const processSseFrame = (frame) => {
+            const dataLine = frame.split(/\\r?\\n/)
+                .find(line => line.startsWith('data:'));
+            if (!dataLine) return;
+
+            let event;
+            try {
+                event = JSON.parse(dataLine.slice(5).trim());
+            } catch (parseError) {
+                console.warn('Ignoring malformed SSE event:', parseError);
+                return;
+            }
+
+            if (event.type === 'chunk' && typeof event.text === 'string') {
+                streamedText += event.text;
+                renderStreamedText();
+            } else if (event.type === 'result') {
+                data = event.data;
+            } else if (event.type === 'error') {
+                streamError = event.message || 'Research stream failed.';
+            }
+        };
+
+        try {
+            while (true) {
+                const { value, done } = await reader.read();
+                if (done) break;
+
+                buffer += decoder.decode(value, { stream: true });
+                const frames = buffer.split(/\\r?\\n\\r?\\n/);
+                buffer = frames.pop() || '';
+                for (const frame of frames) processSseFrame(frame);
+            }
+
+            buffer += decoder.decode();
+            if (buffer.trim()) processSseFrame(buffer);
+        } finally {
+            reader.releaseLock();
+        }
+
+        removeLoadingMessage(loadingId);
+
+        if (streamError) throw new Error(streamError);
+        if (!data) throw new Error('The research stream ended without a final result.');
+
+        // The final structured result replaces the temporary streamed text so
+        // charts, sources, tables, and report metadata render exactly as before.
+        if (streamMessageId) {
+            const streamedNode = document.getElementById(streamMessageId);
+            if (streamedNode) streamedNode.remove();
+        }
+
         
         // Check for clarification
         if (data.requires_clarification) {
