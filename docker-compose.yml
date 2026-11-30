@@ -47,6 +47,9 @@ services:
       - APP_ENV=production
       - REDIS_ENABLED=true
       - REDIS_URL=redis://redis:6379/0
+      - SEMANTIC_CACHE_ENABLED=true
+      - SEMANTIC_CACHE_THRESHOLD=0.92
+      - HF_HOME=/root/.cache/huggingface
     depends_on:
       postgres:
         condition: service_healthy
@@ -55,7 +58,9 @@ services:
     volumes:
       - ./data/uploads:/app/data/uploads
       - ./frontend:/app/frontend
+      - huggingface_cache:/root/.cache/huggingface
 
 volumes:
   postgres_data:
   redis_data:
+  huggingface_cache:
