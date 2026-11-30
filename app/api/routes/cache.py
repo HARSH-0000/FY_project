@@ -28,9 +28,9 @@ async def get_cache_stats():
 @router.post("/api/cache/clear")
 async def clear_cache(pattern: Optional[str] = "irium:*"):
     """Clear all or pattern-matching cached entries."""
-    deleted = await cache_service.clear(pattern=pattern or "irium:*")
     from app.services.semantic_cache import semantic_cache_service
     semantic_deleted = await semantic_cache_service.clear()
+    deleted = await cache_service.clear(pattern=pattern or "irium:*")
     return {
         "status": "cleared",
         "keys_deleted": deleted + semantic_deleted,
