@@ -33,8 +33,13 @@ class DocumentParser:
                 docling_available = importlib.util.find_spec("docling") is not None
                 if docling_available:
                     from app.documents.docling_parser import DoclingParser
-                    return DoclingParser().parse(file_path, file_type)
-                if settings.DOCUMENT_PARSER_BACKEND == "docling":
+                    try:
+                        return DoclingParser().parse(file_path, file_type)
+                    except Exception:
+                        if settings.DOCUMENT_PARSER_BACKEND == "docling":
+                            raise
+                        logger.exception("Docling parsing failed; falling back to the legacy parser.")
+                if settings.DOCUMENT_PARSER_BACKEND == "docling" and not docling_available:
                     raise RuntimeError(
                         "DOCUMENT_PARSER_BACKEND=docling but Docling is not installed. "
                         "Install requirements-docling.txt."
