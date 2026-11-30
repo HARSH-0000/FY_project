@@ -249,7 +249,7 @@ class LLMService:
         # this system-level rule also covers agent calls and untrusted document context.
         system_prompt = (
             system_prompt.rstrip()
-            + "\\n\\nSTYLE SAFETY POLICY: Do not imitate or impersonate a living person "
+            + "\n\nSTYLE SAFETY POLICY: Do not imitate or impersonate a living person "
             "or public figure's exact voice or distinctive style. If asked, briefly "
             "decline that style request and continue the task in a neutral, professional "
             "tone. Broad non-personal tone traits (for example, concise, formal, or "
