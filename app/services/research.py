@@ -178,7 +178,9 @@ class ResearchService:
                 user_id=user_id,
                 session_id=session_id
             )
-            cache_query = resolved_query or query
+            # The caller passes the resolved and PII-sanitized query as `query`.
+            # Never persist the unsanitized original_query in cache metadata.
+            cache_query = query
             context_fingerprint = semantic_cache_service.build_context_fingerprint(
                 conversation_history=conversation_history,
                 current_query=query,
@@ -354,14 +356,21 @@ class ResearchService:
                 if has_content:
                     tier = final_state.get("route", "DEFAULT")
                     ttl = cache_service.get_ttl_for_tier(tier)
-                    await cache_service.set(cache_key, result, ttl_seconds=ttl)
+                    # Cache a safe copy: API responses retain the user's original
+                    # text, but Redis must not persist potentially unsanitized PII.
+                    cache_payload = dict(result)
+                    cache_payload["original_query"] = query
+                    cache_payload["resolved_query"] = query
+                    if str(tier).upper() == "SIMPLE":
+                        cache_payload["route"] = "SIMPLE"
+                    await cache_service.set(cache_key, cache_payload, ttl_seconds=ttl)
 
                     # Semantic reuse is restricted to stable SIMPLE responses.
                     # Verification/current-data and complex answers stay exact-only.
                     if str(tier).upper() == "SIMPLE":
                         await semantic_cache_service.store(
                             query=cache_query,
-                            result=result,
+                            result=cache_payload,
                             scope=cache_scope,
                             context=context_fingerprint,
                             entities=entity_signature,
