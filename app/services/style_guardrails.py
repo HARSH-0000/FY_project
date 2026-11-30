@@ -38,7 +38,7 @@ _LIVING_PUBLIC_FIGURES = (
 )
 
 _NAME = r"(?:" + "|".join(_LIVING_PUBLIC_FIGURES) + r")"
-_STYLE = r"(?:tone|style|voice|speaking\\s+style|writing\\s+style|delivery)"
+_STYLE = r"(?:tone|style|voice|speaking\s+style|writing\s+style|delivery)"
 
 # Match clear imitation instructions, not ordinary questions about a public
 # figure (for example, "What tone did Donald Trump use in that speech?").
