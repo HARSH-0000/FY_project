@@ -241,7 +241,7 @@ class DocumentService:
         # requests are explicit; otherwise require either semantic confidence or
         # strong lexical coverage of the question.
         query_terms = {
-            token.lower() for token in re.findall(r"\\b[a-zA-Z0-9]{3,}\\b", query)
+            token.lower() for token in re.findall(r"\b[a-zA-Z0-9]{3,}\b", query)
             if token.lower() not in {
                 "what", "when", "where", "which", "who", "how", "the", "and",
                 "for", "from", "with", "about", "this", "that", "does", "was",
