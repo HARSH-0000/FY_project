@@ -10,7 +10,7 @@ import re
 from pathlib import Path
 from datetime import datetime
 from typing import Dict, Any, List, Optional
-from app.core import logger
+from app.core import logger, settings
 
 BASE_DIR = Path(__file__).resolve().parent.parent.parent
 DATA_DIR = BASE_DIR / "data"
@@ -253,7 +253,7 @@ class DocumentStore:
             filters.append("c.page_number = ?")
             params.append(page_number)
         where_clause = (" AND " + " AND ".join(filters)) if filters else ""
-        candidate_k = max(top_k * 8, 30)
+        candidate_k = max(top_k * 4, settings.DOCUMENT_HYBRID_CANDIDATES)
         bm25_rows: List[Dict[str, Any]] = []
         vector_rows: List[Dict[str, Any]] = []
 
@@ -325,7 +325,7 @@ class DocumentStore:
 
         # Reciprocal Rank Fusion is robust to incomparable BM25/cosine score scales.
         fused: Dict[str, Dict[str, Any]] = {}
-        rrf_k = 60
+        rrf_k = settings.DOCUMENT_RRF_K
         for rank, item in enumerate(bm25_rows, start=1):
             chunk_id = item["chunk_id"]
             fused[chunk_id] = {**item, "rrf_score": 1.0 / (rrf_k + rank), "retrieval_methods": ["bm25"]}
