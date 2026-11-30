@@ -7,7 +7,6 @@ They do not use an LLM, semantic cache, or research workflow.
 
 import html
 import re
-from collections import Counter
 from typing import Any, Dict, List, Optional
 
 
@@ -99,10 +98,9 @@ def merge_conversation_history(
     persisted = _clean_history(persisted_history)
     supplied = _clean_history(supplied_history)
 
-    # The frontend normally includes the new user message in its history
-    # payload. Separate it before merging so an identical repeated question
-    # is not mistaken for an older stored occurrence. Re-append the current
-    # request as the final turn after merging.
+    # Separate the current request from the browser payload. The current text
+    # is appended exactly once at the end, even when the user repeats a query
+    # that already exists in the conversation.
     normalized_current = normalize_turn_content(current_query)
     if normalized_current:
         for index in range(len(supplied) - 1, -1, -1):
@@ -114,33 +112,21 @@ def merge_conversation_history(
                 supplied.pop(index)
                 break
 
-    if not persisted:
-        merged = supplied
-    elif not supplied:
-        merged = persisted
-    else:
-        existing_counts = Counter(
-            normalize_turn_content(turn["content"])
-            for turn in persisted
-            if turn["role"] == "user"
-        )
+    persisted_user_count = sum(1 for turn in persisted if turn["role"] == "user")
+    supplied_user_count = sum(1 for turn in supplied if turn["role"] == "user")
 
-        merged = list(persisted)
-        for turn in supplied:
-            if turn["role"] != "user":
-                continue
-            normalized = normalize_turn_content(turn["content"])
-            if not normalized:
-                continue
-            if existing_counts[normalized] > 0:
-                existing_counts[normalized] -= 1
-                continue
-            merged.append(turn)
+    # Prefer the source with broader user-turn coverage. A short browser payload
+    # must not hide older server history; a full browser transcript can restore
+    # history after a server/container restart.
+    if supplied and supplied_user_count >= persisted_user_count:
+        merged = supplied
+    else:
+        merged = persisted
 
     if current_query and str(current_query).strip():
+        merged = list(merged)
         merged.append({"role": "user", "content": str(current_query).strip()})
     return merged
-
 
 
 def _clean_history(history: Optional[List[Dict[str, Any]]]) -> List[Dict[str, str]]:
