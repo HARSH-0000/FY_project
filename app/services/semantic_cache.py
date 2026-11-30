@@ -150,11 +150,12 @@ class SemanticCacheService:
             if self._model_load_failed:
                 return None
             try:
-                from sentence_transformers import SentenceTransformer
+                from fastembed import TextEmbedding
 
-                self._model = SentenceTransformer(
-                    settings.SEMANTIC_CACHE_MODEL,
-                    device="cpu",
+                self._model = TextEmbedding(
+                    model_name=settings.SEMANTIC_CACHE_MODEL,
+                    cache_dir=settings.SEMANTIC_CACHE_MODEL_CACHE_DIR,
+                    threads=settings.SEMANTIC_CACHE_EMBEDDING_THREADS,
                 )
                 logger.info(
                     "Semantic cache embedding model loaded: "
@@ -176,12 +177,10 @@ class SemanticCacheService:
             return None
 
         try:
+            # FastEmbed returns a generator of NumPy vectors and uses ONNX Runtime,
+            # avoiding the large PyTorch runtime for this CPU-only cache workload.
             vector = await asyncio.to_thread(
-                model.encode,
-                text,
-                convert_to_numpy=True,
-                normalize_embeddings=True,
-                show_progress_bar=False,
+                lambda: next(iter(model.embed([text])))
             )
             vector = np.asarray(vector, dtype=np.float32).reshape(-1)
             if vector.size != EMBEDDING_DIMENSION:
