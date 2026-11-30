@@ -19,11 +19,13 @@ def test_context_fingerprint_ignores_the_current_user_turn():
         history_a,
         current_query="Explain monetary policy in simple terms.",
         original_query="Explain monetary policy in simple terms.",
+        conversation_intent="FOLLOW_UP",
     )
     fingerprint_b = SemanticCacheService.build_context_fingerprint(
         history_b,
         current_query="Describe monetary policy simply.",
         original_query="Describe monetary policy simply.",
+        conversation_intent="FOLLOW_UP",
     )
 
     assert fingerprint_a == fingerprint_b
@@ -34,10 +36,10 @@ def test_context_fingerprint_isolates_different_prior_conversations():
     second = [{"role": "user", "content": "Explain ICICI Bank's NIM."}]
 
     first_fingerprint = SemanticCacheService.build_context_fingerprint(
-        first, current_query="Compare their NIM."
+        first, current_query="Compare their NIM.", conversation_intent="FOLLOW_UP"
     )
     second_fingerprint = SemanticCacheService.build_context_fingerprint(
-        second, current_query="Compare their NIM."
+        second, current_query="Compare their NIM.", conversation_intent="FOLLOW_UP"
     )
 
     assert first_fingerprint != second_fingerprint
