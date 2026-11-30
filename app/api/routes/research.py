@@ -246,9 +246,9 @@ async def stream_research(
                     session_id=getattr(request, "session_id", None),
                     db=db,
                 )
-                yield f"data: {json.dumps({'type': 'chunk', 'text': answer})}\\n\\n"
-                yield f"data: {json.dumps({'type': 'result', 'data': recall_result})}\\n\\n"
-                yield f"data: {json.dumps({'type': 'done'})}\\n\\n"
+                yield f"data: {json.dumps({'type': 'chunk', 'text': answer})}\n\n"
+                yield f"data: {json.dumps({'type': 'result', 'data': recall_result})}\n\n"
+                yield f"data: {json.dumps({'type': 'done'})}\n\n"
                 return
 
             # 1. Context-aware query resolution
