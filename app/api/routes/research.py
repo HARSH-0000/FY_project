@@ -263,6 +263,8 @@ async def stream_research(
                     "route": "CONVERSATION_MEMORY",
                     "cached": False,
                 }
+                recall_result = apply_style_guardrail_to_response(recall_result, style_decision)
+                answer = recall_result["answer"]
                 save_conversation_turns(
                     conversation_id=conversation_id,
                     original_query=request.query,
@@ -288,6 +290,8 @@ async def stream_research(
                     resolution.clarification_question or
                     "Could you please specify which financial, economic, or business topic you would like me to explain?"
                 )
+                if style_decision.triggered:
+                    clarification_msg = f"{style_decision.notice}\\n\\n{clarification_msg}"
                 log_request_lifecycle(
                     stage="CLARIFICATION_REQUIRED",
                     conversation_id=conversation_id,
@@ -574,6 +578,7 @@ async def create_research(
                 "route": "CONVERSATION_MEMORY",
                 "cached": False,
             }
+            memory_result = apply_style_guardrail_to_response(memory_result, style_decision)
             save_conversation_turns(
                 conversation_id=conversation_id,
                 original_query=request.query,
@@ -596,6 +601,8 @@ async def create_research(
                 resolution.clarification_question or
                 "Could you please specify which financial, economic, or business topic you would like me to explain?"
             )
+            if style_decision.triggered:
+                clarification_msg = f"{style_decision.notice}\\n\\n{clarification_msg}"
             log_request_lifecycle(
                 stage="CLARIFICATION_REQUIRED",
                 conversation_id=conversation_id,
