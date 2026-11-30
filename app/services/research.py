@@ -86,7 +86,8 @@ class ResearchService:
         conversation_id: Optional[str] = None,
         conversation_history: Optional[List[Dict]] = None,
         original_query: Optional[str] = None,
-        resolved_query: Optional[str] = None
+        resolved_query: Optional[str] = None,
+        conversation_intent: Optional[str] = None
     ) -> Dict:
         """
         Execute research workflow for a query with caching and persistent memory.
@@ -185,7 +186,11 @@ class ResearchService:
                 conversation_history=conversation_history,
                 current_query=query,
                 original_query=original_query,
-                memory_context=memory_context
+                memory_context=memory_context,
+                conversation_intent=(
+                    conversation_intent
+                    or ("FOLLOW_UP" if conversation_history else "NEW_QUERY")
+                )
             )
             cache_scope = semantic_cache_service.build_scope(user_id)
             entity_signature = semantic_cache_service.build_entity_signature(cache_query)
