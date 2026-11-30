@@ -170,7 +170,27 @@ class ResearchService:
                 logger.error(f"Report detection failed: {report_error}")
                 # Continue with normal research flow if report detection fails
             
-            cache_key = cache_service.build_key("research", query, user_id=user_id)
+            import hashlib
+            import json
+            # A follow-up's answer depends on its conversation context. Include a
+            # compact history fingerprint so Redis cannot return a context-free
+            # answer (or another chat's answer) for the same short query.
+            history_context = json.dumps(
+                (conversation_history or [])[-6:],
+                sort_keys=True,
+                ensure_ascii=False,
+                default=str
+            )
+            context_fingerprint = hashlib.sha256(
+                history_context.encode("utf-8")
+            ).hexdigest()[:16] if conversation_history else "no-history"
+            cache_query = resolved_query or query
+            cache_key = cache_service.build_key(
+                "research",
+                cache_query,
+                user_id=user_id,
+                context=context_fingerprint
+            )
 
             # Update session context with any companies discussed in query
             if session_id:
