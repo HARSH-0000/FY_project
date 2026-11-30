@@ -110,6 +110,7 @@ def get_effective_conversation_history(
     return merge_conversation_history(
         persisted_history=persisted_history,
         supplied_history=request.conversation_history,
+        current_query=request.query,
     )
 
 
