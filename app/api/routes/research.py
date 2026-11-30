@@ -63,26 +63,55 @@ def get_effective_conversation_history(
     db: Session,
     conversation_id: Optional[str]
 ) -> List[Dict]:
-    """Retrieve history prioritizing payload turns, then user session messages, then persistent conversation store."""
-    if request.conversation_history and len(request.conversation_history) > 0:
-        return request.conversation_history
+    """
+    Merge browser history with server-persisted turns.
 
-    session_id = getattr(request, 'session_id', None)
+    The browser payload can be incomplete (for example, only the current
+    message after a chat restore). Never let a non-empty payload hide earlier
+    turns already stored for this conversation.
+    """
+    from app.services.conversation_memory import merge_conversation_history
+
+    persisted_history: List[Dict] = []
+    session_id = getattr(request, "session_id", None)
+
     if session_id and user:
-        db_messages = chat_history_service.get_session_messages(db, session_id, user.id)
-        if db_messages:
-            return [
+        try:
+            db_messages = chat_history_service.get_session_messages(
+                db, session_id, user.id
+            )
+            persisted_history = [
                 {
-                    "role": m.role,
-                    "content": m.content if isinstance(m.content, str) else str(m.content)
+                    "role": message.role,
+                    "content": (
+                        message.content
+                        if isinstance(message.content, str)
+                        else str(message.content)
+                    ),
                 }
-                for m in db_messages
+                for message in (db_messages or [])
             ]
+        except Exception as exc:
+            logger.warning(f"Could not load authenticated conversation history: {exc}")
 
-    if conversation_id and conversation_id != "default":
-        return conversation_service.get_history(conversation_id)
+    if (
+        not persisted_history
+        and conversation_id
+        and conversation_id != "default"
+    ):
+        try:
+            persisted_history = conversation_service.get_history(
+                conversation_id,
+                limit=100
+            )
+        except Exception as exc:
+            logger.warning(f"Could not load persistent conversation history: {exc}")
 
-    return []
+    return merge_conversation_history(
+        persisted_history=persisted_history,
+        supplied_history=request.conversation_history,
+        current_query=request.query,
+    )
 
 
 def save_conversation_turns(
@@ -172,6 +201,55 @@ async def stream_research(
 
             conversation_id = getattr(request, 'conversation_id', None) or "default"
             history = get_effective_conversation_history(request, user, db, conversation_id)
+
+            # Handle query recall here as well so both JSON and SSE endpoints
+            # use the same deterministic conversation-memory behavior.
+            from app.services.conversation_memory import (
+                classify_query_recall_request,
+                get_recalled_user_query,
+            )
+            recall_mode = classify_query_recall_request(request.query)
+            if recall_mode:
+                recalled_query = get_recalled_user_query(
+                    history,
+                    current_query=request.query,
+                    mode=recall_mode,
+                )
+                if recalled_query:
+                    answer = (
+                        f'Your first query in this conversation was: "{recalled_query}"'
+                        if recall_mode == "first"
+                        else f'Your previous query in this conversation was: "{recalled_query}"'
+                    )
+                else:
+                    answer = (
+                        "I can't find an earlier user query in this conversation yet."
+                        if recall_mode == "first"
+                        else "I can't find a previous user query in this conversation yet."
+                    )
+
+                recall_result = {
+                    "answer": answer,
+                    "original_query": request.query,
+                    "resolved_query": answer,
+                    "evidence": [],
+                    "sources": [],
+                    "visualizations": [],
+                    "route": "CONVERSATION_MEMORY",
+                    "cached": False,
+                }
+                save_conversation_turns(
+                    conversation_id=conversation_id,
+                    original_query=request.query,
+                    result=recall_result,
+                    user=user,
+                    session_id=getattr(request, "session_id", None),
+                    db=db,
+                )
+                yield f"data: {json.dumps({'type': 'chunk', 'text': answer})}\n\n"
+                yield f"data: {json.dumps({'type': 'result', 'data': recall_result})}\n\n"
+                yield f"data: {json.dumps({'type': 'done'})}\n\n"
+                return
 
             # 1. Context-aware query resolution
             resolution = await query_resolver.resolve_query(
@@ -417,33 +495,33 @@ async def create_research(
         conversation_id = getattr(request, 'conversation_id', None) or "default"
         history = get_effective_conversation_history(request, user, db, conversation_id)
 
-        # Handle explicit conversation-memory requests deterministically.
-        # These are not financial research queries and should not be sent to the
-        # research graph or blocked by the finance-domain validator.
-        import re
-        previous_question_request = re.fullmatch(
-            r"(?:what\s+(?:was|is)\s+my\s+(?:previous|last)\s+question|"
-            r"what\s+did\s+i\s+ask\s+(?:before|previously|last)|"
-            r"repeat\s+my\s+(?:previous|last)\s+question)\??",
-            request.query.strip(),
-            flags=re.IGNORECASE
+        # Resolve first/previous query requests from ordered user turns.
+        # This is deterministic conversation memory, not financial research.
+        from app.services.conversation_memory import (
+            classify_query_recall_request,
+            get_recalled_user_query,
         )
-        if previous_question_request:
-            previous_user_question = next(
-                (
-                    str(turn.get("content", "")).strip()
-                    for turn in reversed(history)
-                    if turn.get("role") == "user"
-                    and str(turn.get("content", "")).strip()
-                    and str(turn.get("content", "")).strip().casefold() != request.query.strip().casefold()
-                ),
-                None
+
+        recall_mode = classify_query_recall_request(request.query)
+        if recall_mode:
+            recalled_query = get_recalled_user_query(
+                history,
+                current_query=request.query,
+                mode=recall_mode,
             )
-            answer = (
-                f'Your previous question was: "{previous_user_question}"'
-                if previous_user_question
-                else "I can't find an earlier question in this conversation yet."
-            )
+            if recalled_query:
+                answer = (
+                    f'Your first query in this conversation was: "{recalled_query}"'
+                    if recall_mode == "first"
+                    else f'Your previous query in this conversation was: "{recalled_query}"'
+                )
+            else:
+                answer = (
+                    "I can't find an earlier user query in this conversation yet."
+                    if recall_mode == "first"
+                    else "I can't find a previous user query in this conversation yet."
+                )
+
             memory_result = {
                 "answer": answer,
                 "original_query": request.query,
@@ -452,7 +530,7 @@ async def create_research(
                 "sources": [],
                 "visualizations": [],
                 "route": "CONVERSATION_MEMORY",
-                "cached": False
+                "cached": False,
             }
             save_conversation_turns(
                 conversation_id=conversation_id,
@@ -460,7 +538,7 @@ async def create_research(
                 result=memory_result,
                 user=user,
                 session_id=getattr(request, "session_id", None),
-                db=db
+                db=db,
             )
             return memory_result
 
