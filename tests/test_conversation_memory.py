@@ -88,7 +88,11 @@ def test_merge_keeps_persisted_history_when_browser_sends_only_current_turn():
         {"role": "user", "content": "what was my previous query"},
     ]
 
-    merged = merge_conversation_history(persisted, supplied)
+    merged = merge_conversation_history(
+        persisted,
+        supplied,
+        current_query="what was my previous query",
+    )
 
     assert [turn["content"] for turn in merged] == [
         "Explain monetary policy.",
@@ -108,7 +112,11 @@ def test_merge_does_not_duplicate_turns_already_persisted():
         {"role": "user", "content": "What is repo rate?"},
     ]
 
-    merged = merge_conversation_history(persisted, supplied)
+    merged = merge_conversation_history(
+        persisted,
+        supplied,
+        current_query="What is repo rate?",
+    )
 
     assert [turn["role"] for turn in merged] == ["user", "assistant", "user"]
     assert merged[-1]["content"] == "What is repo rate?"
@@ -121,9 +129,30 @@ def test_merge_preserves_repeated_identical_user_questions():
         {"role": "user", "content": "What is GDP?"},
     ]
 
-    merged = merge_conversation_history(persisted, supplied)
+    merged = merge_conversation_history(
+        persisted,
+        supplied,
+        current_query="What is GDP?",
+    )
 
     assert len([turn for turn in merged if turn["role"] == "user"]) == 2
+
+
+def test_merge_appends_current_query_even_when_it_repeats_a_persisted_query():
+    persisted = [
+        {"role": "user", "content": "What is GDP?"},
+        {"role": "assistant", "content": "GDP means ..."},
+    ]
+    supplied = [{"role": "user", "content": "What is GDP?"}]
+
+    merged = merge_conversation_history(
+        persisted,
+        supplied,
+        current_query="What is GDP?",
+    )
+
+    assert [turn["role"] for turn in merged] == ["user", "assistant", "user"]
+    assert merged[-1]["content"] == "What is GDP?"
 
 
 def test_normalizer_ignores_html_case_and_punctuation():
