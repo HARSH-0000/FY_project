@@ -30,7 +30,7 @@ FORMATTING & OUTPUT RULES:
   * Use formatted Markdown tables (`| Takeaway / Metric | Macro & Financial Implication | Period |`).
   * TABLE COMPLETENESS MANDATE: Every table row MUST have meaningful, complete content in EVERY column. NEVER leave any column or cell blank or empty. If you list multiple takeaways, EVERY row MUST have a corresponding analytical implication.
 - Use bullet points and bold text for key terms, metrics, and figures.
-- Do NOT wrap your output in raw JSON or code fences like ```json. Write directly in clean, polished Markdown."""
+- CITATIONS: When source material is supplied, cite factual claims inline using [1], [2] matching the numbered source list. Do not invent citations or cite a source that does not support the claim. If no sources are available, explicitly disclose that the answer could not be externally sourced.\n- Do NOT wrap your output in raw JSON or code fences like ```json. Write directly in clean, polished Markdown."""
 
 
 class SimpleAgent:
@@ -61,6 +61,40 @@ class SimpleAgent:
             from app.services.visualization import should_generate_chart
 
             user_msg = query
+            sources = []
+            search_context = ""
+            try:
+                from app.services.search import search_service
+                search_results = await search_service.search(query, max_results=6)
+                for item in search_results:
+                    url = item.get("url", "")
+                    if not url:
+                        continue
+                    sources.append({
+                        "title": item.get("title") or url,
+                        "url": url,
+                        "name": item.get("title") or "Web source",
+                        "is_official": bool(item.get("is_official_source")),
+                    })
+                    search_context += (
+                        f"\\n[{len(sources)}] {item.get('title', 'Source')}\\n"
+                        f"URL: {url}\\nContent: {(item.get('content') or '')[:900]}\\n"
+                        f"Official source: {bool(item.get('is_official_source'))}\\n"
+                    )
+            except Exception as search_error:
+                logger.warning("Source retrieval unavailable for simple query: %s", search_error)
+
+            if search_context:
+                user_msg += (
+                    "\\n\\nRetrieved sources (cite factual claims with [n] matching this list):\\n"
+                    + search_context
+                )
+            else:
+                user_msg += (
+                    "\\n\\nNo external sources were retrieved. Do not invent citations "
+                    "or claim current facts are verified; disclose this limitation."
+                )
+
             if should_generate_chart(query):
                 user_msg += "\n\nIMPORTANT: The user explicitly requested a chart/graph visualization. You MUST include a structured Markdown table (| Category/Period | Value |) with exact numerical data points so it can be accurately plotted."
             
@@ -96,7 +130,7 @@ class SimpleAgent:
                 "answer": final_answer,
                 "route": "SIMPLE",
                 "evidence": [],
-                "sources": []
+                "sources": sources
             }
             
             logger.info("Simple agent completed successfully")
