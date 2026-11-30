@@ -420,9 +420,9 @@ async def create_research(
         # research graph or blocked by the finance-domain validator.
         import re
         previous_question_request = re.fullmatch(
-            r"(?:what\\s+(?:was|is)\\s+my\\s+(?:previous|last)\\s+question|"
-            r"what\\s+did\\s+i\\s+ask\\s+(?:before|previously|last)|"
-            r"repeat\\s+my\\s+(?:previous|last)\\s+question)\\??",
+            r"(?:what\s+(?:was|is)\s+my\s+(?:previous|last)\s+question|"
+            r"what\s+did\s+i\s+ask\s+(?:before|previously|last)|"
+            r"repeat\s+my\s+(?:previous|last)\s+question)\??",
             request.query.strip(),
             flags=re.IGNORECASE
         )
