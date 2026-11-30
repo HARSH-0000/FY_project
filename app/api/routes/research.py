@@ -202,6 +202,55 @@ async def stream_research(
             conversation_id = getattr(request, 'conversation_id', None) or "default"
             history = get_effective_conversation_history(request, user, db, conversation_id)
 
+            # Handle query recall here as well so both JSON and SSE endpoints
+            # use the same deterministic conversation-memory behavior.
+            from app.services.conversation_memory import (
+                classify_query_recall_request,
+                get_recalled_user_query,
+            )
+            recall_mode = classify_query_recall_request(request.query)
+            if recall_mode:
+                recalled_query = get_recalled_user_query(
+                    history,
+                    current_query=request.query,
+                    mode=recall_mode,
+                )
+                if recalled_query:
+                    answer = (
+                        f'Your first query in this conversation was: "{recalled_query}"'
+                        if recall_mode == "first"
+                        else f'Your previous query in this conversation was: "{recalled_query}"'
+                    )
+                else:
+                    answer = (
+                        "I can't find an earlier user query in this conversation yet."
+                        if recall_mode == "first"
+                        else "I can't find a previous user query in this conversation yet."
+                    )
+
+                recall_result = {
+                    "answer": answer,
+                    "original_query": request.query,
+                    "resolved_query": answer,
+                    "evidence": [],
+                    "sources": [],
+                    "visualizations": [],
+                    "route": "CONVERSATION_MEMORY",
+                    "cached": False,
+                }
+                save_conversation_turns(
+                    conversation_id=conversation_id,
+                    original_query=request.query,
+                    result=recall_result,
+                    user=user,
+                    session_id=getattr(request, "session_id", None),
+                    db=db,
+                )
+                yield f"data: {json.dumps({'type': 'chunk', 'text': answer})}\\n\\n"
+                yield f"data: {json.dumps({'type': 'result', 'data': recall_result})}\\n\\n"
+                yield f"data: {json.dumps({'type': 'done'})}\\n\\n"
+                return
+
             # 1. Context-aware query resolution
             resolution = await query_resolver.resolve_query(
                 request.query,
