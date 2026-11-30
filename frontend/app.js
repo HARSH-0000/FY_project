@@ -754,7 +754,7 @@ async function handleResearch(query) {
         };
 
         const processSseFrame = (frame) => {
-            const dataLine = frame.split(/\\r?\\n/)
+            const dataLine = frame.split(/\r?\n/)
                 .find(line => line.startsWith('data:'));
             if (!dataLine) return;
 
@@ -782,7 +782,7 @@ async function handleResearch(query) {
                 if (done) break;
 
                 buffer += decoder.decode(value, { stream: true });
-                const frames = buffer.split(/\\r?\\n\\r?\\n/);
+                const frames = buffer.split(/\r?\n\r?\n/)
                 buffer = frames.pop() || '';
                 for (const frame of frames) processSseFrame(frame);
             }
