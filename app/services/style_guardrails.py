@@ -61,7 +61,7 @@ _STYLE_REQUEST_PATTERNS = (
     ),
     re.compile(
         rf"\b(?:answer|respond|reply|write|speak|talk|sound|use|adopt|give|provide)"
-        rf"\b[^.!?\\n]{{0,60}}\b{_NAME}(?:['’]s)?\s+{_STYLE}\b",
+        rf"\b[^.!?\n]{{0,60}}\b{_NAME}(?:['’]s)?\s+{_STYLE}\b",
         re.IGNORECASE,
     ),
 )
@@ -109,6 +109,7 @@ def _clean_query_shell(text: str) -> str:
         flags=re.IGNORECASE,
     )
     text = re.sub(r"\b(?:in|with|like|as)\s*$", "", text, flags=re.IGNORECASE)
+    text = re.sub(r"^\s*(?:about|on|regarding|for)\s+", "", text, flags=re.IGNORECASE)
     text = re.sub(r"\s+", " ", text)
     return text.strip(" \t\r\n,;:.-")
 
