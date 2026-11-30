@@ -708,9 +708,6 @@ async function handleResearch(query) {
             signal: currentRequestController.signal,
         });
 
-        // Remove loading indicator
-        removeLoadingMessage(loadingId);
-
         if (!response.ok) {
             const errData = await response.json().catch(() => ({}));
             
@@ -745,6 +742,7 @@ async function handleResearch(query) {
 
         const renderStreamedText = () => {
             if (!streamMessageId) {
+                removeLoadingMessage(loadingId);
                 streamMessageId = addMessage('assistant', '');
                 const messageNode = document.getElementById(streamMessageId);
                 streamMessageContent = messageNode?.querySelector('.message-content');
