@@ -144,7 +144,7 @@ class DocumentService:
             if not page_text:
                 continue
 
-            blocks = [block.strip() for block in re.split(r"\\n\\s*\\n", page_text) if block.strip()]
+            blocks = [block.strip() for block in re.split(r"\n\s*\n", page_text) if block.strip()]
             current: List[str] = []
             current_size = 0
             section_heading = ""
@@ -153,7 +153,7 @@ class DocumentService:
                 nonlocal current, current_size
                 if not current:
                     return
-                content = "\\n\\n".join(current).strip()
+                content = "\n\n".join(current).strip()
                 if content:
                     index = sum(1 for item in chunks if item["page_number"] == page_number)
                     chunks.append({
@@ -176,12 +176,12 @@ class DocumentService:
                 current_size = 0
 
             for block in blocks:
-                is_heading = bool(re.match(r"^#{1,6}\\s+", block))
-                is_table = block.count("|") >= 2 and ("---" in block or "\\n" in block)
+                is_heading = bool(re.match(r"^#{1,6}\s+", block))
+                is_table = block.count("|") >= 2 and ("---" in block or "\n" in block)
                 if is_heading:
                     if current:
                         emit()
-                    section_heading = re.sub(r"^#{1,6}\\s+", "", block).strip()
+                    section_heading = re.sub(r"^#{1,6}\s+", "", block).strip()
                     current.append(block)
                     current_size = len(block)
                     continue
