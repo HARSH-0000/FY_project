@@ -21,7 +21,8 @@ class TavilyProvider:
         self,
         query: str,
         max_results: Optional[int] = None,
-        search_depth: str = "basic"
+        search_depth: str = "basic",
+        include_domains: Optional[List[str]] = None
     ) -> List[Dict]:
         """
         Perform asynchronous web search using Tavily.
@@ -44,7 +45,8 @@ class TavilyProvider:
                 max_results=max_results,
                 search_depth=search_depth,
                 include_answer=True,
-                include_raw_content=False
+                include_raw_content=False,
+                **({"include_domains": include_domains} if include_domains else {})
             )
 
             results = []
@@ -74,7 +76,8 @@ class TavilyProvider:
     async def search_with_answer(
         self,
         query: str,
-        search_depth: str = "basic"
+        search_depth: str = "basic",
+        include_domains: Optional[List[str]] = None
     ) -> Dict:
         """
         Perform asynchronous search and get Tavily's answer.
@@ -94,7 +97,8 @@ class TavilyProvider:
                 query=query,
                 max_results=settings.SEARCH_MAX_RESULTS,
                 search_depth=search_depth,
-                include_answer=True
+                include_answer=True,
+                **({"include_domains": include_domains} if include_domains else {})
             )
 
             results = []
