@@ -204,15 +204,18 @@ class SemanticCacheService:
                 pass
 
             try:
-                from redis.commands.search.field import (
-                    TagField,
-                    TextField,
-                    VectorField,
-                )
-                from redis.commands.search.indexDefinition import (
-                    IndexDefinition,
-                    IndexType,
-                )
+                from redis.commands.search.field import TagField, VectorField
+                try:
+                    from redis.commands.search.index_definition import (
+                        IndexDefinition,
+                        IndexType,
+                    )
+                except ImportError:
+                    # Compatibility with older redis-py releases.
+                    from redis.commands.search.indexDefinition import (
+                        IndexDefinition,
+                        IndexType,
+                    )
 
                 schema = (
                     TagField("namespace"),
@@ -220,8 +223,6 @@ class SemanticCacheService:
                     TagField("context"),
                     TagField("entities"),
                     TagField("route"),
-                    TextField("query"),
-                    TextField("payload"),
                     VectorField(
                         "embedding",
                         "HNSW",
@@ -312,7 +313,12 @@ class SemanticCacheService:
                 if similarity < threshold:
                     continue
 
-                payload_text = getattr(document, "payload", None)
+                document_id = getattr(document, "id", None)
+                payload_text = (
+                    await client.hget(document_id, "payload")
+                    if document_id
+                    else getattr(document, "payload", None)
+                )
                 if not payload_text:
                     continue
 
@@ -425,7 +431,7 @@ class SemanticCacheService:
     async def get_stats(self) -> Dict[str, Any]:
         client = self._get_redis_client()
         redis_vector_ready = False
-        if client is not None:
+        if settings.SEMANTIC_CACHE_ENABLED and client is not None:
             redis_vector_ready = await self._ensure_index(client)
 
         return {
