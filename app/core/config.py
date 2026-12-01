@@ -25,7 +25,7 @@ class Settings(BaseSettings):
     MAX_DOCUMENT_PAGES: int = 100
 
     # Document intelligence / hybrid retrieval
-    DOCUMENT_PARSER_BACKEND: Literal["auto", "docling", "legacy"] = "auto"
+    DOCUMENT_PARSER_BACKEND: Literal["docling", "legacy"] = "docling"
     DOCUMENT_EMBEDDING_MODEL: str = "BAAI/bge-small-en-v1.5"
     DOCUMENT_EMBEDDING_CACHE_DIR: str = "data/fastembed"
     DOCUMENT_EMBEDDING_THREADS: int = 2
