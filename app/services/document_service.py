@@ -157,7 +157,7 @@ class DocumentService:
                 if content:
                     # Carry the active section heading into continuation chunks.
                     if section_heading and section_heading.casefold() not in content.casefold():
-                        content = f"Section: {section_heading}\\n\\n{content}"
+                        content = f"Section: {section_heading}\n\n{content}"
                     index = sum(1 for item in chunks if item["page_number"] == page_number)
                     chunks.append({
                         "chunk_id": f"{document_id}_p{page_number}_c{index}",
