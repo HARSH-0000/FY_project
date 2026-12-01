@@ -1,6 +1,10 @@
 name: Document RAG tests
 
 on:
+  push:
+    branches:
+      - "feat/document-hybrid-rag"
+  workflow_dispatch:
   pull_request:
     paths:
       - "app/services/document_store.py"
