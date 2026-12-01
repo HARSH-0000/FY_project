@@ -10,30 +10,23 @@
 - **Fusion:** Reciprocal Rank Fusion (RRF), avoiding direct comparison of BM25 and cosine score scales.
 - **Grounding:** low-relevance evidence is withheld from the document agent so unrelated questions can fall back to general research.
 
-## Lightweight deployment (default)
+## Primary parser configuration
 
-FastEmbed is installed in the standard requirements. New documents are embedded locally during ingestion. If embedding initialization fails, lexical BM25 retrieval remains available.
-
-The parser backend defaults to `auto`: use Docling when installed, otherwise use the existing PyMuPDF/python-docx parsers.
-
-## Enable Docling
-
-Docling loads layout/OCR models and can consume substantial CPU and RAM. It is opt-in for the small EC2 deployment.
-
-Set these in the EC2 `.env`:
+Docling is installed as a core application dependency and is the default for PDF/DOCX. The standard Docker build installs it; no optional build argument is required.
 
 ```env
-INSTALL_DOCLING=true
 DOCUMENT_PARSER_BACKEND=docling
 ```
 
-Then rebuild the image:
+Rebuild the image:
 
 ```bash
 docker compose up -d --build app
 ```
 
-To use the legacy parser explicitly for troubleshooting, set `DOCUMENT_PARSER_BACKEND=legacy`.
+There is no automatic fallback to PyMuPDF/python-docx if Docling fails. This is intentional: parsing errors must be visible rather than silently returning lower-quality or incomplete extraction. An explicit temporary legacy override is available with `DOCUMENT_PARSER_BACKEND=legacy`, but it is not the default.
+
+**EC2 capacity warning:** Docling loads layout and OCR models and can consume substantial RAM and CPU, especially on first use. Monitor `docker stats` and host memory during the first PDF/DOCX ingestion. If the current EC2 instance runs out of memory or is OOM-killed, resize it before processing large or scanned files.
 
 ## Persistence
 
