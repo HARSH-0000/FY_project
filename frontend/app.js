@@ -495,7 +495,7 @@ function isDocumentQuery(query) {
     // matches unrelated words such as "delimitation".
     // Inspect the previous assistant response, not the current user message:
     // the current message is added to the DOM before routing.
-    const hasFollowupPronoun = /\\b(?:that|this|it|these|those)\\b/i.test(q);
+    const hasFollowupPronoun = /\b(?:that|this|it|these|those)\b/i.test(q);
     if (hasFollowupPronoun) {
         const assistantMessages = messagesContainer.querySelectorAll('.message.assistant');
         const previousAssistant = assistantMessages.length
@@ -509,7 +509,7 @@ function isDocumentQuery(query) {
             previousAnswer.includes('document evidence') ||
             previousAnswer.includes('according to the document') ||
             previousAnswer.includes('uploaded document') ||
-            /\\bpage\\s+\\d+\\b/i.test(previousAnswer);
+            /\bpage\\s+\\d+\b/i.test(previousAnswer);
 
         if (previousAnswerHasDocumentContext) return true;
     }

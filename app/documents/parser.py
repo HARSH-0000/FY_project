@@ -7,7 +7,8 @@ from typing import Dict, Any
 from app.documents.pdf_parser import pdf_parser
 from app.documents.image_parser import image_parser
 from app.documents.docx_parser import docx_parser
-from app.core import logger
+from app.core import logger, settings
+import importlib.util
 
 
 class DocumentParser:
@@ -28,6 +29,23 @@ class DocumentParser:
         """
         file_type = file_type.lower()
         try:
+            if file_type in {"pdf", "docx"}:
+                if settings.DOCUMENT_PARSER_BACKEND == "legacy":
+                    logger.warning("Explicit legacy parser override selected for %s.", file_type)
+                    if file_type == "pdf":
+                        return pdf_parser.parse(file_path)
+                    return docx_parser.parse(file_path)
+
+                if importlib.util.find_spec("docling") is None:
+                    raise RuntimeError(
+                        "Docling is the primary PDF/DOCX parser but is not installed. "
+                        "Install the application dependencies including docling."
+                    )
+                from app.documents.docling_parser import DoclingParser
+                # No silent fallback: surface parsing failures rather than returning
+                # lower-quality or incomplete text without telling the caller.
+                return DoclingParser().parse(file_path, file_type)
+
             logger.info(f"Parsing document: {file_path} (type: {file_type})")
 
             if file_type == "pdf":
