@@ -12,6 +12,7 @@ class DocumentEmbeddingService:
     def __init__(self) -> None:
         self._model = None
         self._lock = threading.Lock()
+        self._inference_lock = threading.Lock()
         self._failed = False
 
     def _get_model(self):
@@ -41,7 +42,8 @@ class DocumentEmbeddingService:
         if model is None:
             return [None] * len(values)
         try:
-            vectors = list(model.embed([f"passage: {value}" for value in values]))
+            with self._inference_lock:
+                vectors = list(model.embed([f"passage: {value}" for value in values]))
             return [vector.astype("float32").tobytes() for vector in vectors]
         except Exception as exc:
             logger.exception("Document embedding failed; falling back to BM25: %s", exc)
@@ -52,7 +54,8 @@ class DocumentEmbeddingService:
         if model is None:
             return None
         try:
-            vector = next(model.query_embed(f"query: {query.strip()}"))
+            with self._inference_lock:
+                vector = next(model.query_embed(f"query: {query.strip()}"))
             return vector.astype("float32").tobytes()
         except Exception as exc:
             logger.warning("Query embedding failed; using BM25 only: %s", exc)
