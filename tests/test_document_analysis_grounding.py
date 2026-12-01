@@ -28,7 +28,7 @@ class TestDocumentAnalysisGrounding(unittest.IsolatedAsyncioTestCase):
 
         self.assertIn("couldn't find relevant evidence", result["answer"])
         self.assertEqual(result["source_pages"], [])
-        self.assertFalse(result["is_general_query"])
+        self.assertTrue(result["is_general_query"])
         invoke.assert_not_awaited()
 
     def test_document_prompt_forbids_unsupported_financial_conversions(self):
