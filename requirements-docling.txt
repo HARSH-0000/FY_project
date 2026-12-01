@@ -1,4 +1,4 @@
-# Optional layout-aware parser. Install separately from the core API dependencies.
-# Docling loads layout/OCR models at runtime and can use significant CPU/RAM.
+# Deprecated compatibility file.
+# Docling is now a core dependency in requirements.txt and is installed in the
+# standard Docker image. Use requirements.txt for all new installations.
 -r requirements.txt
-docling==2.151.1
