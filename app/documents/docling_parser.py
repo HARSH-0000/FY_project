@@ -13,6 +13,7 @@ from app.core import logger
 class DoclingParser:
     _converter = None
     _converter_lock = threading.Lock()
+    _conversion_lock = threading.Lock()
 
     @classmethod
     def _get_converter(cls):
@@ -39,7 +40,8 @@ class DoclingParser:
         return cls._converter
 
     def parse(self, file_path: str, file_type: str) -> Dict[str, Any]:
-        result = self._get_converter().convert(file_path)
+        with self._conversion_lock:
+            result = self._get_converter().convert(file_path)
         doc = result.document
         page_blocks = defaultdict(list)
         document_items = []
