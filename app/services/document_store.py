@@ -5,10 +5,11 @@ Provides fast FTS5 BM25 retrieval, session isolation, and chunk indexing.
 """
 
 import sqlite3
+from contextlib import contextmanager
 import json
 import re
 from pathlib import Path
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Dict, Any, List, Optional
 from app.core import logger, settings
 
@@ -21,6 +22,24 @@ DB_PATH = DATA_DIR / "documents.db"
 class DocumentStore:
     """Manages document metadata, full texts, chunks, and FTS5 retrieval."""
 
+    @contextmanager
+    def _connection(self):
+        """Open a SQLite connection and always commit/rollback and close it.
+
+        sqlite3.Connection's context manager handles transactions but does not
+        close the connection. Explicit cleanup is important on Windows, where
+        an open handle prevents temporary database files from being deleted.
+        """
+        conn = sqlite3.connect(self.db_path)
+        try:
+            yield conn
+            conn.commit()
+        except Exception:
+            conn.rollback()
+            raise
+        finally:
+            conn.close()
+
     def __init__(self, db_path: Optional[Path] = None):
         self.db_path = str(db_path or DB_PATH)
         self._init_db()
@@ -28,7 +47,7 @@ class DocumentStore:
     def _init_db(self):
         """Create documents and chunks tables with FTS5 search index."""
         try:
-            with sqlite3.connect(self.db_path) as conn:
+            with self._connection() as conn:
                 cursor = conn.cursor()
                 # Documents metadata table
                 cursor.execute("""
@@ -101,8 +120,8 @@ class DocumentStore:
     ) -> bool:
         """Save a processed document record."""
         try:
-            now = datetime.utcnow().isoformat()
-            with sqlite3.connect(self.db_path) as conn:
+            now = datetime.now(timezone.utc).isoformat()
+            with self._connection() as conn:
                 cursor = conn.cursor()
                 cursor.execute("""
                     INSERT OR REPLACE INTO documents (
@@ -137,8 +156,8 @@ class DocumentStore:
     ) -> bool:
         """Save document chunks and index them into FTS5."""
         try:
-            now = datetime.utcnow().isoformat()
-            with sqlite3.connect(self.db_path) as conn:
+            now = datetime.now(timezone.utc).isoformat()
+            with self._connection() as conn:
                 cursor = conn.cursor()
 
                 for chunk in chunks:
@@ -178,7 +197,7 @@ class DocumentStore:
     def get_document(self, document_id: str) -> Optional[Dict[str, Any]]:
         """Retrieve a document by ID."""
         try:
-            with sqlite3.connect(self.db_path) as conn:
+            with self._connection() as conn:
                 conn.row_factory = sqlite3.Row
                 cursor = conn.cursor()
                 cursor.execute("SELECT * FROM documents WHERE document_id = ?", (document_id,))
@@ -193,7 +212,7 @@ class DocumentStore:
     def get_session_documents(self, session_id: str) -> List[Dict[str, Any]]:
         """Retrieve all documents uploaded in a chat session."""
         try:
-            with sqlite3.connect(self.db_path) as conn:
+            with self._connection() as conn:
                 conn.row_factory = sqlite3.Row
                 cursor = conn.cursor()
                 cursor.execute("""
@@ -211,7 +230,7 @@ class DocumentStore:
     def get_all_chunks_for_document(self, document_id: str) -> List[Dict[str, Any]]:
         """Retrieve all chunks for a document in sequential order."""
         try:
-            with sqlite3.connect(self.db_path) as conn:
+            with self._connection() as conn:
                 conn.row_factory = sqlite3.Row
                 cursor = conn.cursor()
                 cursor.execute("""
@@ -259,7 +278,7 @@ class DocumentStore:
         # ranking task. Preserve the page's natural reading order.
         if page_number is not None:
             try:
-                with sqlite3.connect(self.db_path) as conn:
+                with self._connection() as conn:
                     conn.row_factory = sqlite3.Row
                     cursor = conn.cursor()
                     sql = """
@@ -288,7 +307,7 @@ class DocumentStore:
         vector_rows: List[Dict[str, Any]] = []
 
         try:
-            with sqlite3.connect(self.db_path) as conn:
+            with self._connection() as conn:
                 conn.row_factory = sqlite3.Row
                 cursor = conn.cursor()
 
@@ -398,7 +417,7 @@ class DocumentStore:
         """Fallback keyword scanner for chunks."""
         try:
             tokens = [t.lower() for t in re.findall(r"\b\w{3,}\b", query)]
-            with sqlite3.connect(self.db_path) as conn:
+            with self._connection() as conn:
                 conn.row_factory = sqlite3.Row
                 cursor = conn.cursor()
                 sql = "SELECT chunk_id, document_id, filename, page_number, content FROM document_chunks WHERE 1=1"
@@ -433,7 +452,7 @@ class DocumentStore:
     def delete_document(self, document_id: str) -> bool:
         """Delete a document and its chunks."""
         try:
-            with sqlite3.connect(self.db_path) as conn:
+            with self._connection() as conn:
                 cursor = conn.cursor()
                 cursor.execute("DELETE FROM documents WHERE document_id = ?", (document_id,))
                 cursor.execute("DELETE FROM document_chunks WHERE document_id = ?", (document_id,))
@@ -447,7 +466,7 @@ class DocumentStore:
     def detach_session_documents(self, session_id: str) -> bool:
         """Detach all documents from a given session without deleting records."""
         try:
-            with sqlite3.connect(self.db_path) as conn:
+            with self._connection() as conn:
                 cursor = conn.cursor()
                 cursor.execute("UPDATE documents SET session_id = NULL WHERE session_id = ?", (session_id,))
                 cursor.execute("UPDATE document_chunks SET session_id = NULL WHERE session_id = ?", (session_id,))
