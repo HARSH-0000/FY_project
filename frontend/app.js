@@ -461,61 +461,49 @@ function startNewChat() {
     messageInput.focus();
 }
 
-// Check if query is about the active document or is a general question
+// Decide whether a query belongs to the active document conversation.
 function isDocumentQuery(query) {
     const q = query.trim().toLowerCase();
-    
-    // Explicit document references
+
     const documentKeywords = [
         'in the document', 'in the pdf', 'in the file', 'in the report',
         'according to the document', 'according to the pdf',
         'this document', 'this pdf', 'this file', 'this report',
-        'uploaded document', 'uploaded file',
-        'page ', 'the chart', 'the table', 'the figure', 'the graph',
+        'uploaded document', 'uploaded file', 'page ',
+        'the chart', 'the table', 'the figure', 'the graph',
         'summarize this', 'summarize the document'
     ];
-    
-    if (documentKeywords.some(kw => q.includes(kw))) {
-        return true;
-    }
-    
-    // General definitional questions (NOT document-related)
+    if (documentKeywords.some(kw => q.includes(kw))) return true;
+
+    // Clearly standalone conceptual questions should use normal research.
     const generalPatterns = [
         /^what\s+is\s+(a|an|the)\s+\w+\??$/i,
         /^define\s+\w+/i,
         /^explain\s+(what\s+is|the\s+concept)/i,
-        /^how\s+(does|do|can|to)\s+\w+/i,
+        /^how\s+(does|do|can|to)\s+\w+/i
     ];
-    
-    if (generalPatterns.some(pattern => pattern.test(q))) {
-        return false;  // General question, not document-specific
-    }
-    
-    // Match follow-up pronouns as complete words. includes('it') also
-    // matches unrelated words such as "delimitation".
-    // Inspect the previous assistant response, not the current user message:
-    // the current message is added to the DOM before routing.
-    const hasFollowupPronoun = /\b(?:that|this|it|these|those)\b/i.test(q);
-    if (hasFollowupPronoun) {
-        const assistantMessages = messagesContainer.querySelectorAll('.message.assistant');
-        const previousAssistant = assistantMessages.length
-            ? assistantMessages[assistantMessages.length - 1]
-            : null;
-        const previousAnswer = (
-            previousAssistant?.querySelector('.message-content')?.textContent || ''
-        ).toLowerCase();
+    if (generalPatterns.some(pattern => pattern.test(q))) return false;
 
-        const previousAnswerHasDocumentContext =
-            previousAnswer.includes('document evidence') ||
-            previousAnswer.includes('according to the document') ||
-            previousAnswer.includes('uploaded document') ||
-            /\bpage\\s+\\d+\b/i.test(previousAnswer);
+    // The current user turn is inserted before routing, so inspect the latest
+    // assistant turn. A document answer is identified by its evidence/citation
+    // footer, not by requiring pronouns such as "it" or "that".
+    const assistantMessages = messagesContainer.querySelectorAll('.message.assistant');
+    const previousAssistant = assistantMessages.length
+        ? assistantMessages[assistantMessages.length - 1]
+        : null;
+    const previousAnswer = (
+        previousAssistant?.querySelector('.message-content')?.textContent || ''
+    ).toLowerCase();
 
-        if (previousAnswerHasDocumentContext) return true;
-    }
-    
-    // Default: not a document query
-    return false;
+    const previousAnswerHasDocumentContext =
+        previousAnswer.includes('document evidence') ||
+        previousAnswer.includes('evidence-based') ||
+        previousAnswer.includes('according to the document') ||
+        /\[page\s+\d+\]/i.test(previousAnswer);
+
+    // An active document plus a preceding evidence-grounded answer makes a
+    // short metric question (e.g. "What was revenue in Q2?") a document follow-up.
+    return previousAnswerHasDocumentContext;
 }
 
 async function handleSendMessage() {
@@ -1566,9 +1554,19 @@ function preprocessMarkdownAndMath(text) {
     // 1. Normalize numbered section headings (e.g. "1.2 Impact on..." -> "### 1.2 Impact on...")
     text = text.replace(/(^|\n)(?:\s*)([0-9]+\.[0-9]+(?:\.[0-9]+)?\s+[A-Za-z].*?)(?=\n|$)/g, '$1### $2');
 
-    // 2. Extract math blocks and replace with placeholders before marked.parse
+    // 2. Extract fenced math/LaTeX blocks first. Otherwise Marked treats
+    // ```math and ```latex fences as code and exposes raw equations.
     const mathBlocks = [];
-    const displayMathRegex = /(?:\\\[\s*([\s\S]*?)\s*\\\]|\$\$\s*([\s\S]*?)\s*\$\$|(?:\n|^)\s*\[\s*\n+([\s\S]*?(?:\\text|\\times|\\approx|\\frac|=|\\cdot|\\Delta)[\s\S]*?)\n+\s*\](?=\n|$))/g;
+    text = text.replace(/```(?:math|latex)\s*\n([\s\S]*?)\n```/gi, (match, body) => {
+        const raw = body.trim();
+        const placeholder = `@@MATH_DISPLAY_BLOCK_${mathBlocks.length}@@`;
+        mathBlocks.push(renderMathFormula(raw, true));
+        return `\n\n${placeholder}\n\n`;
+    });
+
+    // Also support standard display delimiters: \\[...\\], $$...$$, and
+    // standalone bracketed equations used by some model responses.
+    const displayMathRegex = /(?:\\\\\[\s*([\s\S]*?)\s*\\\\\]|\$\$\s*([\s\S]*?)\s*\$\$|(?:\n|^)\s*\[\s*\n+([\s\S]*?(?:\\text|\\times|\\approx|\\frac|=|\\cdot|\\Delta)[\s\S]*?)\n+\s*\](?=\n|$))/g;
 
     text = text.replace(displayMathRegex, (match, p1, p2, p3) => {
         const raw = (p1 || p2 || p3 || '').trim();
