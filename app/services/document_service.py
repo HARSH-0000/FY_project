@@ -61,7 +61,7 @@ class DocumentService:
 
             # 4. Parse document
             logger.info(f"Ingesting file {filename} (id: {document_id}, session: {session_id})")
-            parsed = document_parser.parse(temp_path, file_ext)
+            parsed = await asyncio.to_thread(document_parser.parse, temp_path, file_ext)
 
             full_text = parsed.get("text_content", "")
             pages_data = parsed.get("pages", [])
@@ -212,7 +212,7 @@ class DocumentService:
             })
         return chunks
 
-    def retrieve_context(
+    async def retrieve_context(
         self,
         query: str,
         session_id: Optional[str] = None,
@@ -227,8 +227,9 @@ class DocumentService:
         page_ref_match = re.search(r"\bpage\s+(\d+)\b", query, re.IGNORECASE)
         page_number = int(page_ref_match.group(1)) if page_ref_match else None
 
-        query_embedding = document_embedding_service.embed_query(query)
-        chunks = document_store.search_chunks(
+        query_embedding = await asyncio.to_thread(document_embedding_service.embed_query, query)
+        chunks = await asyncio.to_thread(
+            document_store.search_chunks,
             query=query,
             session_id=session_id,
             document_id=document_id,
