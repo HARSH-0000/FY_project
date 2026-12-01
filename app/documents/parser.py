@@ -29,22 +29,23 @@ class DocumentParser:
         """
         file_type = file_type.lower()
         try:
-            if file_type in {"pdf", "docx"} and settings.DOCUMENT_PARSER_BACKEND != "legacy":
-                docling_available = importlib.util.find_spec("docling") is not None
-                if docling_available:
-                    from app.documents.docling_parser import DoclingParser
-                    try:
-                        return DoclingParser().parse(file_path, file_type)
-                    except Exception:
-                        if settings.DOCUMENT_PARSER_BACKEND == "docling":
-                            raise
-                        logger.exception("Docling parsing failed; falling back to the legacy parser.")
-                if settings.DOCUMENT_PARSER_BACKEND == "docling" and not docling_available:
+            if file_type in {"pdf", "docx"}:
+                if settings.DOCUMENT_PARSER_BACKEND == "legacy":
+                    logger.warning("Explicit legacy parser override selected for %s.", file_type)
+                    if file_type == "pdf":
+                        return pdf_parser.parse(file_path)
+                    return docx_parser.parse(file_path)
+
+                if importlib.util.find_spec("docling") is None:
                     raise RuntimeError(
-                        "DOCUMENT_PARSER_BACKEND=docling but Docling is not installed. "
-                        "Install requirements-docling.txt."
+                        "Docling is the primary PDF/DOCX parser but is not installed. "
+                        "Install the application dependencies including docling."
                     )
-                logger.info("Using the legacy %s parser.", file_type)
+                from app.documents.docling_parser import DoclingParser
+                # No silent fallback: surface parsing failures rather than returning
+                # lower-quality or incomplete text without telling the caller.
+                return DoclingParser().parse(file_path, file_type)
+
             logger.info(f"Parsing document: {file_path} (type: {file_type})")
 
             if file_type == "pdf":
