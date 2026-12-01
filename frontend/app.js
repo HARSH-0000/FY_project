@@ -730,22 +730,33 @@ async function handleResearch(query) {
 
         const decoder = new TextDecoder();
         let buffer = '';
-        let streamedText = '';
         let data = null;
         let streamMessageId = null;
         let streamMessageContent = null;
+        let streamTextNode = null;
         let streamError = null;
 
-        const renderStreamedText = () => {
+        // Create one plain-text node and append incoming chunks directly.
+        // Do not run Markdown/KaTeX/DOMPurify on the growing response for
+        // every token: repeated full-document parsing blocks the browser UI.
+        const appendStreamedText = (chunk) => {
             if (!streamMessageId) {
                 removeLoadingMessage(loadingId);
                 streamMessageId = addMessage('assistant', '');
                 const messageNode = document.getElementById(streamMessageId);
                 streamMessageContent = messageNode?.querySelector('.message-content');
+                if (streamMessageContent) {
+                    streamTextNode = document.createTextNode('');
+                    streamMessageContent.replaceChildren(streamTextNode);
+                }
             }
-            if (streamMessageContent) {
-                streamMessageContent.innerHTML = formatMarkdown(streamedText);
-                scrollToBottom();
+
+            if (streamTextNode) {
+                streamTextNode.appendData(chunk);
+            }
+            // Avoid forcing layout/scroll work for every token.
+            if (streamMessageContent && streamMessageContent.parentElement) {
+                streamMessageContent.parentElement.scrollIntoView({ block: 'end', behavior: 'auto' });
             }
         };
 
@@ -763,8 +774,7 @@ async function handleResearch(query) {
             }
 
             if (event.type === 'chunk' && typeof event.text === 'string') {
-                streamedText += event.text;
-                renderStreamedText();
+                appendStreamedText(event.text);
             } else if (event.type === 'result') {
                 data = event.data;
             } else if (event.type === 'error') {
