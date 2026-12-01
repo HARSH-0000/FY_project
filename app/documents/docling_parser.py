@@ -5,32 +5,37 @@ Docling is an optional dependency to keep the default EC2 image lightweight.
 Set DOCUMENT_PARSER_BACKEND=docling and install requirements-docling.txt to enable it.
 """
 from collections import defaultdict
+import threading
 from typing import Any, Dict
 from app.core import logger
 
 
 class DoclingParser:
     _converter = None
+    _converter_lock = threading.Lock()
 
     @classmethod
     def _get_converter(cls):
-        if cls._converter is None:
-            from docling.datamodel.base_models import InputFormat
-            from docling.datamodel.pipeline_options import PdfPipelineOptions
-            from docling.document_converter import DocumentConverter, PdfFormatOption
+        if cls._converter is not None:
+            return cls._converter
+        with cls._converter_lock:
+            if cls._converter is None:
+                from docling.datamodel.base_models import InputFormat
+                from docling.datamodel.pipeline_options import PdfPipelineOptions
+                from docling.document_converter import DocumentConverter, PdfFormatOption
 
-            options = PdfPipelineOptions(
-                do_ocr=True,
-                do_table_structure=True,
-                generate_page_images=False,
-                generate_picture_images=False,
-            )
-            cls._converter = DocumentConverter(
-                allowed_formats=[InputFormat.PDF, InputFormat.DOCX],
-                format_options={
-                    InputFormat.PDF: PdfFormatOption(pipeline_options=options)
-                },
-            )
+                options = PdfPipelineOptions(
+                    do_ocr=True,
+                    do_table_structure=True,
+                    generate_page_images=False,
+                    generate_picture_images=False,
+                )
+                cls._converter = DocumentConverter(
+                    allowed_formats=[InputFormat.PDF, InputFormat.DOCX],
+                    format_options={
+                        InputFormat.PDF: PdfFormatOption(pipeline_options=options)
+                    },
+                )
         return cls._converter
 
     def parse(self, file_path: str, file_type: str) -> Dict[str, Any]:
