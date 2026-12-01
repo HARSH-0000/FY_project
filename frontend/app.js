@@ -1566,7 +1566,7 @@ function preprocessMarkdownAndMath(text) {
 
     // Also support standard display delimiters: \\[...\\], $$...$$, and
     // standalone bracketed equations used by some model responses.
-    const displayMathRegex = /(?:\\\\\[\s*([\s\S]*?)\s*\\\\\]|\$\$\s*([\s\S]*?)\s*\$\$|(?:\n|^)\s*\[\s*\n+([\s\S]*?(?:\\text|\\times|\\approx|\\frac|=|\\cdot|\\Delta)[\s\S]*?)\n+\s*\](?=\n|$))/g;
+    const displayMathRegex = /(?:\\\[\s*([\s\S]*?)\s*\\\]|\$\$\s*([\s\S]*?)\s*\$\$|(?:\n|^)\s*\[\s*\n+([\s\S]*?(?:\\text|\\times|\\approx|\\frac|=|\\cdot|\\Delta)[\s\S]*?)\n+\s*\](?=\n|$))/g;
 
     text = text.replace(displayMathRegex, (match, p1, p2, p3) => {
         const raw = (p1 || p2 || p3 || '').trim();
