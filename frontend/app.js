@@ -754,10 +754,7 @@ async function handleResearch(query) {
             if (streamTextNode) {
                 streamTextNode.appendData(chunk);
             }
-            // Avoid forcing layout/scroll work for every token.
-            if (streamMessageContent && streamMessageContent.parentElement) {
-                streamMessageContent.parentElement.scrollIntoView({ block: 'end', behavior: 'auto' });
-            }
+            // Scrolling is deferred until the completed answer is rendered.
         };
 
         const processSseFrame = (frame) => {
