@@ -1515,17 +1515,20 @@ function renderMathFormula(latex, isDisplay = true) {
     // Try KaTeX if available on window
     if (typeof katex !== 'undefined' && typeof katex.renderToString === 'function') {
         try {
-            return katex.renderToString(raw, {
+            const rendered = katex.renderToString(raw, {
                 displayMode: isDisplay,
                 throwOnError: false
             });
+            // With throwOnError=false KaTeX returns a visible error span instead
+            // of throwing. Fall back to readable text for malformed LLM math.
+            if (!rendered.includes('katex-error')) return rendered;
         } catch (e) {
             console.warn('KaTeX rendering error, falling back to clean text math:', e);
         }
     }
 
     // High quality semantic fallback for mathematical & financial formulas
-    let clean = raw;
+    let clean = escapeHtml(raw);
     clean = clean.replace(/\\text\{([^{}]+)\}/g, '$1');
     clean = clean.replace(/_\{([^{}]+)\}/g, '<sub>$1</sub>');
     clean = clean.replace(/_([a-zA-Z0-9]+)/g, '<sub>$1</sub>');
