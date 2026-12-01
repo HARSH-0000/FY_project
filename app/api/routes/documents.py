@@ -84,7 +84,7 @@ async def analyze_documents(
             # Retrieve context for query
             # Retrieve context for query (optimized top_k=4 to avoid token limits)
             doc_id = ingested_docs[0]["document_id"] if len(ingested_docs) == 1 else None
-            retrieval = document_service.retrieve_context(
+            retrieval = await document_service.retrieve_context(
                 query=query,
                 session_id=session_id,
                 document_id=doc_id,
