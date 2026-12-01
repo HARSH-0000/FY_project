@@ -39,7 +39,7 @@ CORE INSTRUCTIONS:
    - Risk Identification: Operational, financial, regulatory, and market risks stated in the report.
    - Chart/Table Interpretation: Trends, axis ranges, legends, table comparisons.
    - Cross-Document Comparison: Compare metrics side-by-side when multiple reports are uploaded.
-   - General & Institutional Inquiries: Comparative mandates, legal frameworks, and jurisdictional responsibilities.
+   - General or institutional analysis is out of scope for document-grounded answers unless the user explicitly requests external research.
    - Page-Specific Inquiries: When asked about a specific page (e.g. "Explain page 5"), focus on that page's contents.
 
 5. OUTPUT FORMAT:
