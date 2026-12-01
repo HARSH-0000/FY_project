@@ -135,7 +135,7 @@ INSTRUCTIONS:
                     ),
                     "evidence": [],
                     "source_pages": [],
-                    "is_general_query": False
+                    "is_general_query": True
                 }
 
             # 4. Construct user message prompt
