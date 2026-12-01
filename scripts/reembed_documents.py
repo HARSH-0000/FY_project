@@ -29,6 +29,8 @@ async def main() -> None:
                 document_embedding_service.embed_documents,
                 [chunk["content"] for chunk in batch],
             )
+            if any(vector is None for vector in vectors):
+                raise RuntimeError("Embedding generation failed; existing BM25 indexes were left unchanged.")
             for chunk, vector in zip(batch, vectors):
                 chunk["embedding"] = vector
             if not document_store.save_chunks(
