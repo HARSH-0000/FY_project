@@ -2,7 +2,7 @@
 
 ## Retrieval architecture
 
-- **Parsing:** Docling for layout-aware PDF/DOCX parsing (headings, reading order, tables and page provenance); legacy parsers remain available as a safe fallback.
+- **Parsing:** Docling is the required primary parser for PDF/DOCX (headings, reading order, tables and page provenance). It does not silently fall back when parsing fails.
 - **Chunking:** page-aware paragraph chunks retain heading context and keep Markdown tables together.
 - **Embeddings:** local FastEmbed ONNX model `BAAI/bge-small-en-v1.5` (384 dimensions).
 - **Sparse retrieval:** SQLite FTS5 BM25.
@@ -12,7 +12,7 @@
 
 ## Lightweight deployment (default)
 
-The standard requirements already include FastEmbed. New documents are embedded locally during ingestion. If the embedding model cannot load, ingestion continues with BM25-only retrieval.
+FastEmbed is installed in the standard requirements. New documents are embedded locally during ingestion. If embedding initialization fails, lexical BM25 retrieval remains available.
 
 The parser backend defaults to `auto`: use Docling when installed, otherwise use the existing PyMuPDF/python-docx parsers.
 
@@ -33,7 +33,7 @@ Then rebuild the image:
 docker compose up -d --build app
 ```
 
-If you need the optional dependency outside Docker, install `requirements-docling.txt`. To use the legacy parser explicitly, set `DOCUMENT_PARSER_BACKEND=legacy`.
+To use the legacy parser explicitly for troubleshooting, set `DOCUMENT_PARSER_BACKEND=legacy`.
 
 ## Persistence
 
