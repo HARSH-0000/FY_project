@@ -47,14 +47,18 @@ class TestGroqOptimization(unittest.IsolatedAsyncioTestCase):
 
     # 2. Complex financial query uses appropriate model
     def test_scenario_2_complex_task_model_assignment(self):
-        complex_model = ModelConfig.get_model_for_task(TaskType.SYNTHESIS_COMPLEX)
-        self.assertEqual(complex_model, "openai/gpt-oss-120b")
-        
-        doc_reasoning_model = ModelConfig.get_model_for_task(TaskType.DOCUMENT_REASONING)
-        self.assertEqual(doc_reasoning_model, "openai/gpt-oss-120b")
+        # Exercise Groq routing explicitly and assert against configuration,
+        # not hard-coded model IDs. This preserves intentional deployment
+        # overrides without changing production model assignments.
+        with patch.object(settings, "LLM_PROVIDER", "groq"):
+            complex_model = ModelConfig.get_model_for_task(TaskType.SYNTHESIS_COMPLEX)
+            self.assertEqual(complex_model, settings.GROQ_MODEL_COMPLEX)
 
-        standard_model = ModelConfig.get_model_for_task(TaskType.QA_STANDARD)
-        self.assertEqual(standard_model, "openai/gpt-oss-20b")
+            doc_reasoning_model = ModelConfig.get_model_for_task(TaskType.DOCUMENT_REASONING)
+            self.assertEqual(doc_reasoning_model, settings.GROQ_MODEL_COMPLEX)
+
+            standard_model = ModelConfig.get_model_for_task(TaskType.QA_STANDARD)
+            self.assertEqual(standard_model, settings.GROQ_MODEL_STANDARD)
 
     # 3. Document query does not repeatedly reprocess uploaded file
     async def test_scenario_3_document_query_caching(self):
