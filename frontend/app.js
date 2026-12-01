@@ -1609,6 +1609,28 @@ function preprocessMarkdownAndMath(text) {
     return { text, mathBlocks };
 }
 
+// Sanitize all generated/structured HTML before inserting it into the DOM.
+// In particular, do not allow model output or document-derived HTML to create
+// remote iframes/embeds (which can show blocked-page content or run active content).
+function sanitizeRenderedHtml(html) {
+    if (typeof DOMPurify !== 'undefined' && DOMPurify.sanitize) {
+        return DOMPurify.sanitize(html, {
+            ADD_ATTR: ['target', 'rel', 'class', 'style', 'xmlns', 'display', 'aria-hidden'],
+            ADD_TAGS: [
+                'span', 'table', 'thead', 'tbody', 'tr', 'th', 'td', 'div',
+                'sub', 'sup', 'math', 'annotation', 'semantics', 'mtext', 'mn',
+                'mo', 'mi', 'mspace', 'mover', 'munder', 'mrow', 'mfrac',
+                'msqrt', 'mroot', 'msub', 'msup', 'msubsup'
+            ],
+            FORBID_TAGS: ['iframe', 'object', 'embed', 'form', 'input', 'button', 'script'],
+            FORBID_ATTR: ['srcdoc']
+        });
+    }
+
+    // Fail closed if the sanitizer library did not load.
+    return escapeHtml(html);
+}
+
 // Render markdown and structured answer format
 function formatMarkdown(answer) {
     if (!answer) return '';
@@ -1624,7 +1646,7 @@ function formatMarkdown(answer) {
                         try {
                             const parsedContent = JSON.parse(content);
                             if (parsedContent.sections && Array.isArray(parsedContent.sections)) {
-                                return `<div class="markdown-content">${renderStructuredAnswer(parsedContent)}</div>`;
+                                return sanitizeRenderedHtml(`<div class="markdown-content">${renderStructuredAnswer(parsedContent)}</div>`);
                             }
                         } catch (e) {
                             // continue
@@ -1633,7 +1655,7 @@ function formatMarkdown(answer) {
                 }
             }
         }
-        return `<div class="markdown-content">${renderStructuredAnswer(answer)}</div>`;
+        return sanitizeRenderedHtml(`<div class="markdown-content">${renderStructuredAnswer(answer)}</div>`);
     }
 
     if (typeof answer !== 'string') {
@@ -1645,7 +1667,7 @@ function formatMarkdown(answer) {
         try {
             const parsedAnswer = JSON.parse(answer);
             if (parsedAnswer.sections && Array.isArray(parsedAnswer.sections)) {
-                return `<div class="markdown-content">${renderStructuredAnswer(parsedAnswer)}</div>`;
+                return sanitizeRenderedHtml(`<div class="markdown-content">${renderStructuredAnswer(parsedAnswer)}</div>`);
             }
         } catch (e) {
             // continue with regular markdown parsing
@@ -1695,20 +1717,7 @@ function formatMarkdown(answer) {
         return `<span class="citation-pill image-ref">🖼️ Visual Analysis</span>`;
     });
 
-    // Sanitize with DOMPurify if available, preserving math, table, and formatting markup
-    if (typeof DOMPurify !== 'undefined' && DOMPurify.sanitize) {
-        parsedHtml = DOMPurify.sanitize(parsedHtml, {
-            ADD_ATTR: ['target', 'rel', 'class', 'style', 'xmlns', 'display', 'aria-hidden'],
-            ADD_TAGS: [
-                'span', 'table', 'thead', 'tbody', 'tr', 'th', 'td', 'div', 'input', 
-                'sub', 'sup', 'math', 'annotation', 'semantics', 'mtext', 'mn', 'mo', 
-                'mi', 'mspace', 'mover', 'munder', 'mrow', 'mfrac', 'msqrt', 'mroot', 
-                'msub', 'msup', 'msubsup'
-            ]
-        });
-    }
-
-    return `<div class="markdown-content">${parsedHtml}</div>`;
+    return sanitizeRenderedHtml(`<div class="markdown-content">${parsedHtml}</div>`);
 }
 
 // Fallback basic markdown parser if marked library is not available
