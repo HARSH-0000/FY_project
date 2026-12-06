@@ -47,18 +47,29 @@ class TestGroqOptimization(unittest.IsolatedAsyncioTestCase):
 
     # 2. Complex financial query uses appropriate model
     def test_scenario_2_complex_task_model_assignment(self):
-        # Exercise Groq routing explicitly and assert against configuration,
-        # not hard-coded model IDs. This preserves intentional deployment
-        # overrides without changing production model assignments.
+        # Simple QA uses Groq 20B; every other Groq agent task uses 120B.
         with patch.object(settings, "LLM_PROVIDER", "groq"):
-            complex_model = ModelConfig.get_model_for_task(TaskType.SYNTHESIS_COMPLEX)
-            self.assertEqual(complex_model, settings.GROQ_MODEL_COMPLEX)
-
-            doc_reasoning_model = ModelConfig.get_model_for_task(TaskType.DOCUMENT_REASONING)
-            self.assertEqual(doc_reasoning_model, settings.GROQ_MODEL_COMPLEX)
-
             standard_model = ModelConfig.get_model_for_task(TaskType.QA_STANDARD)
             self.assertEqual(standard_model, settings.GROQ_MODEL_STANDARD)
+
+            for task_type in (
+                TaskType.ROUTING,
+                TaskType.LIGHTWEIGHT,
+                TaskType.SUMMARIZATION,
+                TaskType.SYNTHESIS_COMPLEX,
+                TaskType.VERIFICATION,
+            ):
+                self.assertEqual(
+                    ModelConfig.get_model_for_task(task_type),
+                    settings.GROQ_MODEL_COMPLEX,
+                    msg=f"{task_type.value} should use the 120B model",
+                )
+
+            with patch.object(settings, "DOCUMENT_LLM_MODEL", "gemini-test-model"):
+                doc_provider = ModelConfig.get_provider_for_task(TaskType.DOCUMENT_REASONING)
+                doc_model = ModelConfig.get_model_for_task(TaskType.DOCUMENT_REASONING)
+                self.assertEqual(doc_provider, "google")
+                self.assertEqual(doc_model, "gemini-test-model")
 
     # 3. Document query does not repeatedly reprocess uploaded file
     async def test_scenario_3_document_query_caching(self):
