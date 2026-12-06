@@ -2,7 +2,7 @@
 
 ## Retrieval architecture
 
-- **Parsing:** Docling is the required primary parser for PDF/DOCX (headings, reading order, tables and page provenance). It does not silently fall back when parsing fails.
+- **Parsing:** Docling is the preferred parser for PDF/DOCX when its optional package is installed (headings, reading order, tables and page provenance). If Docling is not installed, IRIUM logs a warning and uses the existing PyMuPDF/python-docx parsers. A Docling conversion failure is still surfaced; it does not trigger a silent parser switch.
 - **Chunking:** page-aware paragraph chunks retain heading context and keep Markdown tables together.
 - **Embeddings:** local FastEmbed ONNX model `BAAI/bge-small-en-v1.5` (384 dimensions).
 - **Sparse retrieval:** SQLite FTS5 BM25.
@@ -12,7 +12,13 @@
 
 ## Primary parser configuration
 
-Docling is installed as a core application dependency and is the default for PDF/DOCX. The standard Docker build installs it; no optional build argument is required.
+The default setting prefers Docling for PDF/DOCX, but Docling is an optional extra in this repository and is not installed by the lightweight Docker build. When it is absent, uploads continue through the existing PyMuPDF/python-docx parsers. To enable the layout-aware parser, install the optional extra from the repository root:
+
+```bash
+pip install -e ".[docling]"
+```
+
+Then configure:
 
 ```env
 DOCUMENT_PARSER_BACKEND=docling
@@ -24,7 +30,7 @@ Rebuild the image:
 docker compose up -d --build app
 ```
 
-There is no automatic fallback to PyMuPDF/python-docx if Docling fails. This is intentional: parsing errors must be visible rather than silently returning lower-quality or incomplete extraction. An explicit temporary legacy override is available with `DOCUMENT_PARSER_BACKEND=legacy`, but it is not the default.
+If Docling is installed but conversion itself fails, IRIUM returns a visible processing error rather than retrying with a different parser. An explicit lightweight override is also available with `DOCUMENT_PARSER_BACKEND=legacy`.
 
 **EC2 capacity warning:** Docling loads layout and OCR models and can consume substantial RAM and CPU, especially on first use. Monitor `docker stats` and host memory during the first PDF/DOCX ingestion. If the current EC2 instance runs out of memory or is OOM-killed, resize it before processing large or scanned files.
 

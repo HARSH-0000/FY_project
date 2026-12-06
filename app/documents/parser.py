@@ -37,10 +37,19 @@ class DocumentParser:
                     return docx_parser.parse(file_path)
 
                 if importlib.util.find_spec("docling") is None:
-                    raise RuntimeError(
-                        "Docling is the primary PDF/DOCX parser but is not installed. "
-                        "Install the application dependencies including docling."
+                    # Keep PDF/DOCX uploads working in lightweight deployments where
+                    # the optional Docling extra is not installed (including the
+                    # standard EC2 image). Use the existing parsers only for this
+                    # missing-dependency case; real Docling conversion errors remain
+                    # visible instead of being silently hidden by a second parser.
+                    logger.warning(
+                        "Docling is not installed; using the legacy %s parser. "
+                        "Install the 'docling' optional extra for layout-aware parsing.",
+                        file_type.upper(),
                     )
+                    if file_type == "pdf":
+                        return pdf_parser.parse(file_path)
+                    return docx_parser.parse(file_path)
                 from app.documents.docling_parser import DoclingParser
                 # No silent fallback: surface parsing failures rather than returning
                 # lower-quality or incomplete text without telling the caller.

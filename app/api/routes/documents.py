@@ -140,7 +140,7 @@ async def analyze_documents(
                 )
 
             # Retrieve relevant chunks for follow-up query (top_k=4)
-            retrieval = document_service.retrieve_context(
+            retrieval = await document_service.retrieve_context(
                 query=query,
                 session_id=session_id,
                 document_id=document_id or (session_docs[0]["document_id"] if session_docs else None),
