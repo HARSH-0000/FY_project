@@ -8,8 +8,10 @@ class Settings(BaseSettings):
     # LLM Configuration
     GOOGLE_API_KEY: str = ""
     GROQ_API_KEY: str = ""
-    LLM_PROVIDER: Literal["google", "groq"] = "google"
+    LLM_PROVIDER: Literal["google", "groq"] = "groq"
     LLM_MODEL: str = "gemini-3.6-flash"
+    DOCUMENT_LLM_MODEL: str = "gemini-3.6-flash"
+    DOCUMENT_LLM_FALLBACK_MODEL: str = "gemini-3.8-flash"
     
     # Search
     TAVILY_API_KEY: str = ""
@@ -74,8 +76,8 @@ class Settings(BaseSettings):
 
     # Groq Model Assignments
     GROQ_MODEL_COMPLEX: str = "openai/gpt-oss-120b"
-    GROQ_MODEL_STANDARD: str = "openai/gpt-oss-120b"  # Changed from gpt-oss-20b to gpt-oss-120b
-    GROQ_MODEL_ALTERNATIVE: str = "openai/gpt-oss-120b"  # Changed from qwen/qwen3.8-27b to gpt-oss-120b
+    GROQ_MODEL_STANDARD: str = "openai/gpt-oss-20b"
+    GROQ_MODEL_ALTERNATIVE: str = "qwen/qwen3.8-27b"
     
     # LangSmith Observability
     LANGCHAIN_TRACING_V2: bool = False
