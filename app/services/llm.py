@@ -151,20 +151,29 @@ class LLMService:
                 model = ModelConfig.get_model_for_task(task_type)
 
         temperature = temperature if temperature is not None else 0.0
+        primary_provider = (
+            ModelConfig.get_provider_for_task(task_type)
+            if task_type is not None
+            else self.provider
+        )
         primary_model = model or (
-            ModelConfig.get_model_for_task(TaskType.QA_STANDARD)
-            if self.provider == "groq"
-            else self.default_model
+            ModelConfig.get_model_for_task(task_type)
+            if task_type is not None
+            else (
+                ModelConfig.get_model_for_task(TaskType.QA_STANDARD)
+                if primary_provider == "groq"
+                else self.default_model
+            )
         )
 
         estimated_input_tokens = (len(system_prompt) + len(user_message)) // 4
         budget = get_current_budget()
 
         execution_chain: List[Tuple[str, str]] = []
-        if self._is_model_available(self.provider, primary_model):
-            execution_chain.append((self.provider, primary_model))
+        if self._is_model_available(primary_provider, primary_model):
+            execution_chain.append((primary_provider, primary_model))
 
-        for fb_prov, fb_mod in ModelConfig.get_fallback_chain(primary_model):
+        for fb_prov, fb_mod in ModelConfig.get_fallback_chain(primary_model, primary_provider=primary_provider, task_type=task_type):
             if (fb_prov, fb_mod) not in execution_chain and self._is_model_available(fb_prov, fb_mod):
                 execution_chain.append((fb_prov, fb_mod))
 
@@ -289,10 +298,19 @@ class LLMService:
                 model = ModelConfig.get_model_for_task(task_type)
 
         temperature = temperature if temperature is not None else 0.0
+        primary_provider = (
+            ModelConfig.get_provider_for_task(task_type)
+            if task_type is not None
+            else self.provider
+        )
         primary_model = model or (
-            ModelConfig.get_model_for_task(TaskType.QA_STANDARD)
-            if self.provider == "groq"
-            else self.default_model
+            ModelConfig.get_model_for_task(task_type)
+            if task_type is not None
+            else (
+                ModelConfig.get_model_for_task(TaskType.QA_STANDARD)
+                if primary_provider == "groq"
+                else self.default_model
+            )
         )
 
         estimated_input_tokens = (len(system_prompt) + len(user_message)) // 4
@@ -300,10 +318,10 @@ class LLMService:
 
         # Build execution attempt chain (primary, then fallback models)
         execution_chain: List[Tuple[str, str]] = []
-        if self._is_model_available(self.provider, primary_model):
-            execution_chain.append((self.provider, primary_model))
+        if self._is_model_available(primary_provider, primary_model):
+            execution_chain.append((primary_provider, primary_model))
 
-        for fb_prov, fb_mod in ModelConfig.get_fallback_chain(primary_model):
+        for fb_prov, fb_mod in ModelConfig.get_fallback_chain(primary_model, primary_provider=primary_provider, task_type=task_type):
             if (fb_prov, fb_mod) not in execution_chain and self._is_model_available(fb_prov, fb_mod):
                 execution_chain.append((fb_prov, fb_mod))
 
