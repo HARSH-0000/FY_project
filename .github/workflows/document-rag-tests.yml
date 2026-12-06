@@ -29,3 +29,8 @@ jobs:
         run: python -m compileall -q app/services/document_store.py app/services/document_service.py app/services/document_embeddings.py app/documents
       - name: Run hybrid retrieval tests
         run: python -m unittest discover -s tests -p "test_document_hybrid_retrieval.py" -v
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Run document query routing tests
+        run: node --test tests/frontend_document_query_router.test.js
