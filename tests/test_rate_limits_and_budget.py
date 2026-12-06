@@ -54,8 +54,10 @@ class TestGroqOptimization(unittest.IsolatedAsyncioTestCase):
             complex_model = ModelConfig.get_model_for_task(TaskType.SYNTHESIS_COMPLEX)
             self.assertEqual(complex_model, settings.GROQ_MODEL_COMPLEX)
 
-            doc_reasoning_model = ModelConfig.get_model_for_task(TaskType.DOCUMENT_REASONING)
-            self.assertEqual(doc_reasoning_model, settings.GROQ_MODEL_COMPLEX)
+            document_provider = ModelConfig.get_provider_for_task(TaskType.DOCUMENT_REASONING)
+            document_model = ModelConfig.get_model_for_task(TaskType.DOCUMENT_REASONING)
+            self.assertEqual(document_provider, "google")
+            self.assertEqual(document_model, settings.DOCUMENT_LLM_MODEL)
 
             standard_model = ModelConfig.get_model_for_task(TaskType.QA_STANDARD)
             self.assertEqual(standard_model, settings.GROQ_MODEL_STANDARD)
