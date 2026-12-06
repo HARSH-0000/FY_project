@@ -31,7 +31,9 @@ jobs:
       - name: Install test dependencies
         run: python -m pip install --upgrade pip pydantic-settings python-dotenv 'numpy>=1.26,<2.0'
       - name: Compile changed Python modules
-        run: python -m compileall -q app/services/document_store.py app/services/document_service.py app/services/document_embeddings.py app/documents
+        run: python -m compileall -q app/core/config.py app/core/model_config.py app/services/llm.py app/services/document_store.py app/services/document_service.py app/services/document_embeddings.py app/documents
+      - name: Run task-specific LLM routing tests
+        run: python -m unittest discover -s tests -p "test_task_model_routing.py" -v
       - name: Run task-specific LLM routing tests
         run: python -m unittest discover -s tests -p "test_task_model_routing.py" -v
       - name: Run hybrid retrieval tests
