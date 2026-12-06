@@ -41,6 +41,9 @@ services:
       - DATABASE_URL=postgresql://irium:irium_password@postgres:5432/irium_db
       - GOOGLE_API_KEY=${GOOGLE_API_KEY}
       - GROQ_API_KEY=${GROQ_API_KEY}
+      - GROQ_MODEL_COMPLEX=${GROQ_MODEL_COMPLEX:-openai/gpt-oss-120b}
+      - GROQ_MODEL_STANDARD=${GROQ_MODEL_STANDARD:-openai/gpt-oss-20b}
+      - GROQ_MODEL_ALTERNATIVE=${GROQ_MODEL_ALTERNATIVE:-qwen/qwen3.8-27b}
       - LLM_PROVIDER=${LLM_PROVIDER:-groq}
       - LLM_MODEL=${LLM_MODEL:-gemini-3.6-flash}
       - DOCUMENT_LLM_MODEL=${DOCUMENT_LLM_MODEL:-gemini-3.6-flash}
