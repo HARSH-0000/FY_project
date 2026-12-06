@@ -46,7 +46,7 @@ class ModelConfig:
 
         # Only the simple-query agent uses the smaller model. Routing,
         # planning, verification, summarization and synthesis use the larger one.
-        if task_type == TaskType.QA_STANDARD:
+        if task_type == TaskType.SIMPLE_QUERY:
             return settings.GROQ_MODEL_STANDARD
 
         return settings.GROQ_MODEL_COMPLEX
