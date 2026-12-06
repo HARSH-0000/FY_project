@@ -147,7 +147,7 @@ INSTRUCTIONS:
 
 Please provide a structured, evidence-grounded answer addressing the question directly. Include page references [Page X] where applicable."""
 
-            # 5. Invoke LLM with complex document reasoning model (openai/gpt-oss-120b)
+            # 5. Invoke LLM with the configured Gemini document-reasoning model
             from app.core.model_config import TaskType
             response = await llm_service.invoke(
                 system_prompt=GROUNDED_SYSTEM_PROMPT,
