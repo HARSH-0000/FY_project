@@ -22,7 +22,8 @@ class ModelRoutingPolicyTests(unittest.TestCase):
 
     def test_non_standard_groq_tasks_use_120b(self):
         task_types = (
-            TaskType.QA_STANDARD,\n            TaskType.ROUTING,
+            TaskType.QA_STANDARD,
+            TaskType.ROUTING,
             TaskType.LIGHTWEIGHT,
             TaskType.SUMMARIZATION,
             TaskType.SYNTHESIS_COMPLEX,
