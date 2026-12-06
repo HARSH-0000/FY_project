@@ -7,8 +7,9 @@ Optimized for Groq API Rate Limits:
 - Explicit differentiation between HTTP 429 and HTTP 400 (tool_use_failed)
 - Integration with RequestBudget to prevent runaway loops
 - Task-based model selection:
-    * openai/gpt-oss-120b: All tasks (unified model for consistency and quality)
-    * Google Gemini: Ultimate fallback if configured
+    * Groq openai/gpt-oss-20b: standard user-facing QA
+    * Groq openai/gpt-oss-120b: routing, planning, summarization, verification and synthesis
+    * Google Gemini: uploaded-document reasoning
 - Client reuse and caching to avoid repeated client allocations
 - LangSmith integration for observability and tracing
 """
