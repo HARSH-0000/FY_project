@@ -8,11 +8,11 @@
 (function (root) {
     const DOCUMENT_REFERENCE_PATTERNS = [
         /\b(?:according to|based on|from|inside|within|in)\s+(?:the\s+)?(?:(?:uploaded|attached)\s+)?(?:document|pdf|file|report|paper)s?\b/i,
-        /\b(?:this|that|these|those|uploaded|attached|the uploaded|the attached)\s+(?:document|pdf|file|report|paper)s?\b/i,
+        /\b(?:this|that|these|those|the|uploaded|attached|the uploaded|the attached)\s+(?:document|pdf|file|report|paper)s?\b/i,
         /\b(?:document|pdf|file|report|paper)s?\s+(?:above|attached|uploaded)\b/i,
         /\bpage\s+\d+\b/i,
         /\b(?:the|this|that)\s+(?:chart|table|figure|graph)\b/i,
-        /\b(?:summari[sz]e|extract|analy[sz]e)\s+(?:this|these|the uploaded|the attached)\s+(?:document|pdf|file|report|paper)s?\b/i
+        /\b(?:summari[sz]e|extract|analy[sz]e)\s+(?:this|the|these|both|the uploaded|the attached)\s+(?:document|pdf|file|report|paper)s?\b/i
     ];
 
     const STANDALONE_TOPIC_PATTERNS = [
@@ -35,7 +35,8 @@
         /^(?:what|which|how much|how many)\s+(?:is|are|was|were)?\s*(?:the\s+)?(?:revenue|sales|profit|net\s+income|net\s+profit|ebitda|margin|cash\s+flow|debt|assets|expenses|costs?|risks?|growth|performance|returns?|valuation|dividend|interest\s+rate|capital|liquidity|market\s+share|ratio|turnover)\b/i,
         /^(?:what|how much|how many)\b.*\b(?:in|for|during)\s+(?:q[1-4]|fy\s?\d{2,4}|20\d{2})\b/i,
         /^(?:explain|describe|discuss|list|summari[sz]e)\s+(?:the\s+)?(?:key|main|major|primary|biggest)\s+(?:risks?|findings?|conclusions?|points?|recommendations?|metrics?|figures?|limitations?)\b/i,
-        /^(?:what|which)\s+(?:does|did)\s+(?:it|the\s+document|the\s+report|the\s+file|the\s+pdf)\s+(?:say|mention|state|show)\b/i
+        /^(?:what|which)\s+(?:does|did)\s+(?:it|the\s+document|the\s+report|the\s+file|the\s+pdf)\s+(?:say|mention|state|show)\b/i,
+        /^(?:summari[sz]e|analy[sz]e|extract|explain|describe)\s+(?:this|that|it)\b/i
     ];
 
     const DOCUMENT_ANSWER_PATTERNS = [
