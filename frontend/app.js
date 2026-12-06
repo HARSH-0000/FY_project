@@ -463,47 +463,21 @@ function startNewChat() {
 
 // Decide whether a query belongs to the active document conversation.
 function isDocumentQuery(query) {
-    const q = query.trim().toLowerCase();
-
-    const documentKeywords = [
-        'in the document', 'in the pdf', 'in the file', 'in the report',
-        'according to the document', 'according to the pdf',
-        'this document', 'this pdf', 'this file', 'this report',
-        'uploaded document', 'uploaded file', 'page ',
-        'the chart', 'the table', 'the figure', 'the graph',
-        'summarize this', 'summarize the document'
-    ];
-    if (documentKeywords.some(kw => q.includes(kw))) return true;
-
-    // Clearly standalone conceptual questions should use normal research.
-    const generalPatterns = [
-        /^what\s+is\s+(a|an|the)\s+\w+\??$/i,
-        /^define\s+\w+/i,
-        /^explain\s+(what\s+is|the\s+concept)/i,
-        /^how\s+(does|do|can|to)\s+\w+/i
-    ];
-    if (generalPatterns.some(pattern => pattern.test(q))) return false;
-
-    // The current user turn is inserted before routing, so inspect the latest
-    // assistant turn. A document answer is identified by its evidence/citation
-    // footer, not by requiring pronouns such as "it" or "that".
     const assistantMessages = messagesContainer.querySelectorAll('.message.assistant');
     const previousAssistant = assistantMessages.length
         ? assistantMessages[assistantMessages.length - 1]
         : null;
     const previousAnswer = (
         previousAssistant?.querySelector('.message-content')?.textContent || ''
-    ).toLowerCase();
+    );
 
-    const previousAnswerHasDocumentContext =
-        previousAnswer.includes('document evidence') ||
-        previousAnswer.includes('evidence-based') ||
-        previousAnswer.includes('according to the document') ||
-        /\[page\s+\d+\]/i.test(previousAnswer);
-
-    // An active document plus a preceding evidence-grounded answer makes a
-    // short metric question (e.g. "What was revenue in Q2?") a document follow-up.
-    return previousAnswerHasDocumentContext;
+    // The router only selects document retrieval for explicit document references
+    // or follow-ups that depend on a previous evidence-grounded document answer.
+    // Independent questions stay on the normal research path in this same chat.
+    return Boolean(
+        window.IriumDocumentQueryRouter &&
+        window.IriumDocumentQueryRouter.isDocumentQuery(query, previousAnswer)
+    );
 }
 
 async function handleSendMessage() {
