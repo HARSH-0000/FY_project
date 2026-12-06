@@ -8,6 +8,8 @@ on:
   pull_request:
     paths:
       - "app/core/model_config.py"
+      - "app/services/llm.py"
+      - "app/agents/simple.py"
       - "app/services/__init__.py"
       - "app/services/document_store.py"
       - "app/services/document_service.py"
