@@ -18,6 +18,7 @@ from app.core import settings
 class TaskType(str, Enum):
     ROUTING = "routing"
     LIGHTWEIGHT = "lightweight"
+    SIMPLE_QUERY = "simple_query"
     QA_STANDARD = "qa_standard"
     SUMMARIZATION = "summarization"
     SYNTHESIS_COMPLEX = "synthesis_complex"
@@ -44,9 +45,9 @@ class ModelConfig:
         if settings.LLM_PROVIDER == "google":
             return settings.LLM_MODEL or "gemini-3.6-flash"
 
-        # Only standard user-facing QA uses the smaller model. Routing,
+        # Only the simple-query agent uses the smaller model. Routing,
         # planning, verification, summarization and synthesis use the larger one.
-        if task_type == TaskType.QA_STANDARD:
+        if task_type == TaskType.SIMPLE_QUERY:
             return settings.GROQ_MODEL_STANDARD
 
         return settings.GROQ_MODEL_COMPLEX
@@ -57,6 +58,7 @@ class ModelConfig:
         configs = {
             TaskType.ROUTING: {"temperature": 0.0, "max_tokens": 150},
             TaskType.LIGHTWEIGHT: {"temperature": 0.1, "max_tokens": 1024},
+            TaskType.SIMPLE_QUERY: {"temperature": 0.2, "max_tokens": 2048},
             TaskType.QA_STANDARD: {"temperature": 0.2, "max_tokens": 2048},
             TaskType.SUMMARIZATION: {"temperature": 0.1, "max_tokens": 4096},
             TaskType.SYNTHESIS_COMPLEX: {"temperature": 0.2, "max_tokens": 6144},

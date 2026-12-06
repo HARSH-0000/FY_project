@@ -72,7 +72,7 @@ class LLMService:
         """Get or reuse a cached LLM instance."""
         provider_to_use = provider or self.provider
         model_to_use = model or (
-            ModelConfig.get_model_for_task(TaskType.QA_STANDARD)
+            ModelConfig.get_model_for_task(TaskType.SIMPLE_QUERY)
             if provider_to_use == "groq"
             else self.default_model
         )
@@ -161,7 +161,7 @@ class LLMService:
             ModelConfig.get_model_for_task(task_type)
             if task_type is not None
             else (
-                ModelConfig.get_model_for_task(TaskType.QA_STANDARD)
+                ModelConfig.get_model_for_task(TaskType.SIMPLE_QUERY)
                 if primary_provider == "groq"
                 else self.default_model
             )
@@ -308,7 +308,7 @@ class LLMService:
             ModelConfig.get_model_for_task(task_type)
             if task_type is not None
             else (
-                ModelConfig.get_model_for_task(TaskType.QA_STANDARD)
+                ModelConfig.get_model_for_task(TaskType.SIMPLE_QUERY)
                 if primary_provider == "groq"
                 else self.default_model
             )

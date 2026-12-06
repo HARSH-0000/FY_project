@@ -107,7 +107,7 @@ class SimpleAgent:
             response = await llm_service.invoke(
                 system_prompt=SIMPLE_SYSTEM_PROMPT,
                 user_message=user_msg,
-                task_type=TaskType.QA_STANDARD,
+                task_type=TaskType.SIMPLE_QUERY,
                 stream_to_user=True
             )
             

@@ -49,10 +49,11 @@ class TestGroqOptimization(unittest.IsolatedAsyncioTestCase):
     def test_scenario_2_complex_task_model_assignment(self):
         # Simple QA uses Groq 20B; every other Groq agent task uses 120B.
         with patch.object(settings, "LLM_PROVIDER", "groq"):
-            standard_model = ModelConfig.get_model_for_task(TaskType.QA_STANDARD)
-            self.assertEqual(standard_model, settings.GROQ_MODEL_STANDARD)
+            simple_model = ModelConfig.get_model_for_task(TaskType.SIMPLE_QUERY)
+            self.assertEqual(simple_model, settings.GROQ_MODEL_STANDARD)
 
             for task_type in (
+                TaskType.QA_STANDARD,
                 TaskType.ROUTING,
                 TaskType.LIGHTWEIGHT,
                 TaskType.SUMMARIZATION,

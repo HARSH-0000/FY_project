@@ -8,20 +8,21 @@ from app.core.model_config import ModelConfig, TaskType
 
 
 class ModelRoutingPolicyTests(unittest.TestCase):
-    def test_standard_qa_uses_groq_20b(self):
+    def test_simple_query_uses_groq_20b(self):
         with patch.object(settings, "LLM_PROVIDER", "groq"):
             self.assertEqual(
-                ModelConfig.get_provider_for_task(TaskType.QA_STANDARD),
+                ModelConfig.get_provider_for_task(TaskType.SIMPLE_QUERY),
                 "groq",
             )
             self.assertEqual(
-                ModelConfig.get_model_for_task(TaskType.QA_STANDARD),
+                ModelConfig.get_model_for_task(TaskType.SIMPLE_QUERY),
                 settings.GROQ_MODEL_STANDARD,
             )
             self.assertEqual(settings.GROQ_MODEL_STANDARD, "openai/gpt-oss-20b")
 
     def test_non_standard_groq_tasks_use_120b(self):
         task_types = (
+            TaskType.QA_STANDARD,
             TaskType.ROUTING,
             TaskType.LIGHTWEIGHT,
             TaskType.SUMMARIZATION,
