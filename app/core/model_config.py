@@ -1,16 +1,16 @@
 """
-Centralized Model Configuration for Irium Multi-Agent System.
+Task-based LLM provider and model routing for IRIUM.
 
-Assigns Groq models by task category:
-- Simple routing: Deterministic Python rules (no LLM)
-- Lightweight classification / standard QA / summaries / extraction: openai/gpt-oss-20b
-- Complex financial research / synthesis / complex document reasoning: openai/gpt-oss-120b
-- Alternative model for suitable tasks / fallback: qwen/qwen3.8-27b
-- Ultimate fallback: Google Gemini (if GOOGLE_API_KEY is configured)
+When Groq is the primary provider:
+- Standard/simple user questions: Groq openai/gpt-oss-20b
+- Other research, routing, verification, planning and synthesis tasks: Groq openai/gpt-oss-120b
+- Uploaded-document reasoning: Google Gemini (DOCUMENT_LLM_MODEL)
+- Document reasoning stays on Google Gemini fallbacks; it does not silently switch to Groq.
 """
 
 from enum import Enum
-from typing import Dict, Any, List, Tuple
+from typing import Dict, Any, List, Tuple, Optional
+
 from app.core import settings
 
 
@@ -25,71 +25,73 @@ class TaskType(str, Enum):
 
 
 class ModelConfig:
-    """Centralized policy and parameters for LLM task assignment."""
+    """Centralized policy for task-specific LLM provider and model assignment."""
 
     @staticmethod
-    def get_model_for_task(task_type: TaskType) -> str:
-        """Return the preferred model for a given task based on settings."""
-        if settings.LLM_PROVIDER == "google":
-            return settings.LLM_MODEL or "gemini-1.5-flash"
+    def get_provider_for_task(task_type: TaskType) -> str:
+        """Select Gemini exclusively for document reasoning; use configured provider otherwise."""
+        if task_type == TaskType.DOCUMENT_REASONING:
+            return "google"
+        return settings.LLM_PROVIDER
 
-        # Groq model routing
-        if task_type in (TaskType.SYNTHESIS_COMPLEX, TaskType.DOCUMENT_REASONING):
-            return settings.GROQ_MODEL_COMPLEX  # openai/gpt-oss-120b
-        elif task_type in (
-            TaskType.LIGHTWEIGHT,
-            TaskType.QA_STANDARD,
-            TaskType.SUMMARIZATION,
-            TaskType.VERIFICATION,
-            TaskType.ROUTING,
-        ):
-            return settings.GROQ_MODEL_STANDARD  # openai/gpt-oss-20b
-        
-        return settings.GROQ_MODEL_STANDARD
+    @staticmethod
+    def get_model_for_task(
+        task_type: TaskType,
+        provider: Optional[str] = None,
+    ) -> str:
+        """Return the model assigned to a task on the selected provider."""
+        provider_to_use = provider or ModelConfig.get_provider_for_task(task_type)
+
+        if provider_to_use == "google":
+            if task_type == TaskType.DOCUMENT_REASONING:
+                return settings.DOCUMENT_LLM_MODEL
+            return settings.LLM_MODEL or "gemini-3.6-flash"
+
+        if provider_to_use == "groq":
+            # Only the standard/simple QA agent uses the 20B model.
+            if task_type == TaskType.QA_STANDARD:
+                return settings.GROQ_MODEL_STANDARD
+
+            # All other Groq tasks use the 120B model.
+            return settings.GROQ_MODEL_COMPLEX
+
+        raise ValueError(f"Unsupported LLM provider for task: {provider_to_use}")
 
     @staticmethod
     def get_task_parameters(task_type: TaskType) -> Dict[str, Any]:
         """Return temperature and token limits tailored to task type."""
         configs = {
-            TaskType.ROUTING: {
-                "temperature": 0.0,
-                "max_tokens": 150,
-            },
-            TaskType.LIGHTWEIGHT: {
-                "temperature": 0.1,
-                "max_tokens": 1024,
-            },
-            TaskType.QA_STANDARD: {
-                "temperature": 0.2,
-                "max_tokens": 2048,
-            },
-            TaskType.SUMMARIZATION: {
-                "temperature": 0.1,
-                "max_tokens": 4096,
-            },
-            TaskType.SYNTHESIS_COMPLEX: {
-                "temperature": 0.2,
-                "max_tokens": 6144,  # Increased for comprehensive responses
-            },
-            TaskType.DOCUMENT_REASONING: {
-                "temperature": 0.1,
-                "max_tokens": 4096,
-            },
-            TaskType.VERIFICATION: {
-                "temperature": 0.0,
-                "max_tokens": 2048,
-            },
+            TaskType.ROUTING: {"temperature": 0.0, "max_tokens": 150},
+            TaskType.LIGHTWEIGHT: {"temperature": 0.1, "max_tokens": 1024},
+            TaskType.QA_STANDARD: {"temperature": 0.2, "max_tokens": 2048},
+            TaskType.SUMMARIZATION: {"temperature": 0.1, "max_tokens": 4096},
+            TaskType.SYNTHESIS_COMPLEX: {"temperature": 0.2, "max_tokens": 6144},
+            TaskType.DOCUMENT_REASONING: {"temperature": 0.1, "max_tokens": 4096},
+            TaskType.VERIFICATION: {"temperature": 0.0, "max_tokens": 2048},
         }
         return configs.get(task_type, {"temperature": 0.2, "max_tokens": 2048})
 
     @staticmethod
-    def get_fallback_chain(preferred_model: str) -> List[Tuple[str, str]]:
+    def get_fallback_chain(
+        preferred_model: str,
+        primary_provider: Optional[str] = None,
+        google_only: bool = False,
+    ) -> List[Tuple[str, str]]:
         """
-        Return the prioritized list of (provider, model) fallbacks.
-        Groq: 120b -> 20b -> qwen3.8-27b -> Google Gemini
-              20b -> qwen3.8-27b -> 120b -> Google Gemini
+        Return ordered (provider, model) fallbacks.
+
+        Document reasoning sets google_only=True so a document request remains
+        on Gemini even when an alternate model is needed.
         """
-        if settings.LLM_PROVIDER == "google":
+        provider = primary_provider or settings.LLM_PROVIDER
+
+        if google_only:
+            return [
+                ("google", "gemini-3.8-flash"),
+                ("google", "gemini-flash-latest"),
+            ]
+
+        if provider == "google":
             return [
                 ("groq", settings.GROQ_MODEL_STANDARD),
                 ("groq", settings.GROQ_MODEL_ALTERNATIVE),
@@ -97,7 +99,7 @@ class ModelConfig:
                 ("google", "gemini-flash-latest"),
             ]
 
-        # Primary provider is Groq
+        # Groq is the primary provider.
         if preferred_model == settings.GROQ_MODEL_COMPLEX:
             chain = [
                 ("groq", settings.GROQ_MODEL_STANDARD),
@@ -105,16 +107,15 @@ class ModelConfig:
             ]
         elif preferred_model == settings.GROQ_MODEL_STANDARD:
             chain = [
-                ("groq", settings.GROQ_MODEL_ALTERNATIVE),
                 ("groq", settings.GROQ_MODEL_COMPLEX),
+                ("groq", settings.GROQ_MODEL_ALTERNATIVE),
             ]
         else:
             chain = [
-                ("groq", settings.GROQ_MODEL_STANDARD),
                 ("groq", settings.GROQ_MODEL_COMPLEX),
+                ("groq", settings.GROQ_MODEL_STANDARD),
             ]
 
-        # Append Google Gemini if configured
         if settings.GOOGLE_API_KEY:
             chain.extend([
                 ("google", "gemini-3.6-flash"),
