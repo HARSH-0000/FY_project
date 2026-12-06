@@ -9,7 +9,8 @@ class Settings(BaseSettings):
     GOOGLE_API_KEY: str = ""
     GROQ_API_KEY: str = ""
     LLM_PROVIDER: Literal["google", "groq"] = "groq"
-    LLM_MODEL: str = "gemini-3.6-flash"\n    DOCUMENT_LLM_MODEL: str = "gemini-3.6-flash"
+    LLM_MODEL: str = "gemini-3.6-flash"
+    DOCUMENT_LLM_MODEL: str = "gemini-3.6-flash"
     
     # Search
     TAVILY_API_KEY: str = ""
