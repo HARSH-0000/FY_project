@@ -27,6 +27,9 @@ test("routes standalone comparisons to general research", () => {
 test("routes explicit questions about the uploaded document to document analysis", () => {
     assert.equal(isDocumentQuery("what does the uploaded report say about risk?", priorDocumentAnswer), true);
     assert.equal(isDocumentQuery("summarize this document", priorDocumentAnswer), true);
+    assert.equal(isDocumentQuery("summarize the PDF", priorDocumentAnswer), true);
+    assert.equal(isDocumentQuery("what did the report say?", priorDocumentAnswer), true);
+    assert.equal(isDocumentQuery("explain this", priorDocumentAnswer), true);
     assert.equal(isDocumentQuery("explain page 3", priorDocumentAnswer), true);
 });
 
